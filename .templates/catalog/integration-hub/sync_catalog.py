@@ -77,6 +77,8 @@ def localized_readme(files, fallback, language):
         if name not in files:
             continue
         markdown = files[name].decode("utf-8", errors="replace")
+        # Managed project headers contain HTML headings and badge navigation, not prose.
+        markdown = re.sub(r"<!--\s*header:begin\b.*?<!--\s*header:end\b.*?-->", "", markdown, flags=re.S)
         summary = first_paragraph(markdown, 500, "")
         if summary != "See the source repository for details.":
             return {"description": summary, "path": name}
