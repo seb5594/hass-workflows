@@ -1,5 +1,6 @@
 """Validate the checked-in public catalog and its presentation."""
 
+import html
 import json
 import re
 import unittest
@@ -24,7 +25,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("README.de.md", rendered)
         self.assertIn("README.md", german)
         for item in self.items:
-            self.assertIn(f'height="48" alt=""> {item["name"]}', rendered)
+            self.assertIn(f'height="48" alt=""> {html.escape(item["name"], quote=False)}', rendered)
             self.assertNotIn(f"### [{item['domain']}]", rendered)
             self.assertTrue((ROOT / item["logo"]).is_file())
 
