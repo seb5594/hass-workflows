@@ -24,7 +24,7 @@ jobs:
       - name: Check reproducible README
         run: |
           python scripts/sync_catalog.py --from-lock
-          git diff --exit-code -- README.md catalog-feed.json assets/brands/README.md
+          git diff --exit-code -- README.md README.de.md catalog-feed.json assets/brands/README.md
   home-assistant:
     name: Home Assistant ${{ matrix.ha }}
     runs-on: ubuntu-latest
