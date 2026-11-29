@@ -102,4 +102,7 @@ INTEGRATION_TAG_PREFIXES = {
 }
 
 # These integrations publish after a separately validated version tag is pushed.
-INTEGRATION_TAG_ONLY_RELEASES = {"seb5594/hass-ubpet_cat_litter_hub-integration"}
+INTEGRATION_TAG_ONLY_RELEASES = {
+    "seb5594/hass-ubpet_cat_litter_hub-integration",
+    "seb5594/hass-tasso_tierregister-integration",
+}
