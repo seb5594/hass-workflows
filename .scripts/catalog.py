@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 import yaml
 
+import app_catalog
 import badgekit
 import brand
 import config
@@ -86,6 +87,10 @@ def app_metadata(folder):
                      "excerpt": readme_excerpt(config_file.parent, data["description"], EXCERPT_MAX_CHARS)})
     if not apps:
         raise ValueError(f"No Home Assistant app configuration found in {folder.name}.")
+    for item in apps:
+        app_folder = folder / item['path']
+        item['readmes'] = app_catalog.localized_readmes(folder, app_folder, item['description'], len(apps) > 1)
+        item['teasers'] = app_catalog.source_teasers(folder, app_folder, len(apps) > 1)
     return apps
 
 
@@ -271,7 +276,9 @@ def render_app_entry(entry, item):
     ]
 
 
-def render_catalog(entries):
+def render_catalog(entries, language="en"):
+    if KIND == "apps":
+        return app_catalog.render_catalog(entries, language, app_anchor)
     sections = []
     for entry in entries:
         if KIND == "apps":
@@ -292,13 +299,18 @@ def license_note(entries):
     return licenses.COLLECTION_NOTE if licensed else ""
 
 
-def render_readme(entries, own=None):
-    template = (TEMPLATES / "README.md").read_text(encoding="utf-8")
+def render_readme(entries, own=None, language="en"):
+    template_name = "README.de.md" if KIND == "apps" and language == "de" else "README.md"
+    template = (TEMPLATES / template_name).read_text(encoding="utf-8")
     values = {
-        "BADGES": render_header(entries, own), "APP_CATALOG": render_catalog(entries),
+        "BADGES": render_header(entries, own), "APP_CATALOG": render_catalog(entries, language),
         "SUPPORT": badgekit.support_section(), "LICENSE_NOTE": license_note(entries)}
     if KIND == "apps":
-        values["CONTENTS"] = render_app_contents(entries)
+        values["CONTENTS"] = app_catalog.render_contents(entries, language, app_anchor)
+        if language == "de":
+            values["SUPPORT"] = "## Danke sagen ☕\n\nIch entwickle diese Projekte in meiner Freizeit, weil ich Spaß daran habe, neue Ideen für Home Assistant umzusetzen und mit der Community zu teilen. Wenn dir eines meiner Projekte hilft, freue ich mich über einen GitHub-Stern ⭐, Feedback oder ein Heißgetränk für die nächste schlaflose Nacht!\n\n" + " ".join(b.markdown(badgekit.MAJOR.style) for b in badgekit.support_badges())
+            if values["LICENSE_NOTE"]:
+                values["LICENSE_NOTE"] = "## Lizenz\n\nFür jedes Projekt gelten die eigenen Lizenzbedingungen im jeweiligen Repository."
     text = templating.fill(template, values)
     return text.rstrip("\n") + "\n"
 
@@ -344,8 +356,12 @@ def main():
     gitmodules = ROOT / ".gitmodules"
     if gitmodules.exists() and not gitmodules.read_text().strip():
         gitmodules.unlink()
+    if KIND == "apps":
+        app_catalog.refresh_pulls(entries, OWNER)
     own = live.fetch_own(CATALOG_REPOSITORY, "update.yml")
     (ROOT / "README.md").write_text(render_readme(entries, own), encoding="utf-8")
+    if KIND == "apps":
+        (ROOT / "README.de.md").write_text(render_readme(entries, own, "de"), encoding="utf-8")
     if metadata:
         (ROOT / "repository.yaml").write_text(metadata, encoding="utf-8")
     write_listing(entries)

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from support import ENGINE  # noqa: F401
 
+import app_catalog
 import catalog
 import config
 import discovery
@@ -70,13 +71,51 @@ class CatalogTests(unittest.TestCase):
             self.assertIn(item, readme)
         self.assertIn(f"{REPOSITORY}/{entry['commit']}/rsync-local/icon.png", readme)
         self.assertNotIn("**Architectures**", readme)
-        self.assertIn("[Rsync Local](#app-rsync-local-rsync-local)", readme)
+        self.assertIn('href="#app-rsync-local-rsync-local"', readme)
         self.assertIn('<a name="app-rsync-local-rsync-local"></a>', readme)
-        self.assertLess(readme.index("## Install"), readme.index("## Contents"))
+        self.assertLess(readme.index("## Contents"), readme.index("## Install"))
         self.assertLess(readme.index("## Contents"), readme.index("## Apps"))
         self.assertIn("<summary>Build, image and repository details</summary>", readme)
         self.assertNotIn("{{", readme)
         self.assertNotIn("buymeacoffee", readme.split("## Apps")[1].split("## Support")[0])
+
+    def test_bilingual_contents_use_same_anchors_and_image_pulls(self):
+        app = catalog.app_metadata(self.source)[0]
+        app["metrics"] = {"image_pulls": 1234}
+        entry = {"path": "Rsync-Local", "url": "https://github.com/seb5594/" + REPOSITORY,
+                 "repository": "seb5594/" + REPOSITORY, "commit": "a" * 40, "items": [app]}
+        en = catalog.render_readme([entry])
+        de = catalog.render_readme([entry], language="de")
+        for text in (en, de):
+            row = next(line for line in text.splitlines() if line.startswith("| ") and 'href="#app-' in line)
+            self.assertEqual(row.count('href="#app-rsync-local-rsync-local"'), 4)
+            self.assertIn('<a name="app-rsync-local-rsync-local"></a>', text)
+            self.assertIn('height="26"', text)
+            self.assertIn('](#catalog-overview)', text)
+        self.assertIn("1,234", en)
+        self.assertIn("1.234", de)
+        self.assertIn("HA-Dateien lokal auf USB sichern.", de)
+        self.assertIn("README.de.md", en)
+
+    def test_localized_app_readme_precedes_english_fallback(self):
+        app = self.source / "rsync-local"
+        (app / "README.md").write_text("# App\n\nEnglish prose.")
+        (self.source / "README.de.md").write_text("# App\n\nDeutscher Text.")
+        item = catalog.app_metadata(self.source)[0]
+        self.assertEqual(item["readmes"]["de"]["description"], "Deutscher Text.")
+        self.assertEqual(item["readmes"]["en"]["description"], "English prose.")
+
+    def test_pull_refresh_uses_actual_image_and_keeps_unknown_distinct_from_zero(self):
+        item = {"slug": "demo", "image": "ghcr.io/seb5594/hass-demo-app", "metrics": {"image_pulls": 42}}
+        entry = {"repository": "seb5594/demo", "items": [item]}
+        with patch.object(app_catalog.metrics, "package_pulls", return_value=0) as fetch:
+            app_catalog.refresh_pulls([entry], "seb5594")
+            fetch.assert_called_once_with("seb5594", "hass-demo-app")
+        self.assertEqual(item["metrics"]["image_pulls"], 0)
+        with patch.object(app_catalog.metrics, "package_pulls", return_value=None):
+            app_catalog.refresh_pulls([entry], "seb5594")
+        self.assertEqual(item["metrics"]["image_pulls"], 0)
+        self.assertEqual(app_catalog.count_text(None, "en"), "—")
 
     def test_repository_metadata_names_the_maintainer_handle(self):
         self.assertIn("maintainer: seb5594", catalog.repository_yaml())
@@ -102,11 +141,11 @@ class CatalogTests(unittest.TestCase):
                  'metrics':{'image_size':{'amd64':999999999},'runtime_tests':999},
                  'live':{'builds':1}, 'items': catalog.app_metadata(self.source)}
         rendered = catalog.render_catalog([entry])
-        self.assertEqual(rendered.count('### ['), 3)
-        self.assertEqual(rendered.count('[README & setup]'), 3)
+        self.assertEqual(rendered.count('### '), 3)
+        self.assertEqual(rendered.count('Source &amp; documentation'), 3)
         self.assertIn('Setup instructions for Anti Tuya WiFi Helper.', rendered)
         self.assertIn('/blob/dev/tuya_breaker/CHANGELOG.md', rendered)
-        self.assertIn('/tree/' + 'a'*40 + '/untuyaos3_wifi', rendered)
+        self.assertIn('/blob/' + 'a'*40 + '/untuyaos3_wifi/README.md', rendered)
         self.assertNotIn('bundle-wide introduction', rendered)
         self.assertIn('branch=dev',rendered)
         self.assertNotIn('999',rendered)
