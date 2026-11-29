@@ -34,10 +34,10 @@ def image_tag(slug, version, arch=None):
 PACKAGE_SUFFIX = "-app"
 
 
-def image_repository(owner, slug):
+def image_repository(owner, slug, root=Path('.')):
     # A repository move may need a fresh GHCR package without changing the HA slug.
     # Existing projects keep their original registry names unless explicitly mapped.
-    path = Path('.github/images.json')
+    path = root / '.github/images.json'
     aliases = json.loads(path.read_text()) if path.exists() else {}
     if not isinstance(aliases, dict) or any(not isinstance(key,str) or not isinstance(value,str)
             or not re.fullmatch(r'[a-z0-9]+(?:[._-][a-z0-9]+)*',value) for key,value in aliases.items()):

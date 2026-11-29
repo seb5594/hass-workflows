@@ -10,6 +10,14 @@ runs:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
       with:
         python-version: '3.14'
+    - name: Synchronize centrally maintained catalog generator and templates
+      shell: bash
+      run: |
+        source_dir="$GITHUB_ACTION_PATH/../../.templates/catalog/integration-hub"
+        cp "$source_dir/sync_catalog.py" scripts/sync_catalog.py
+        cp "$GITHUB_ACTION_PATH/../../.scripts/excerpt.py" scripts/catalog_excerpt.py
+        cp "$source_dir/README.md" "$source_dir/README.de.md" templates/
+        cp "$source_dir/test_catalog.py" tests/test_catalog.py
     - name: Refresh sources, metadata, checksums and README
       env:
         GH_TOKEN: ${{ inputs.token }}
@@ -23,7 +31,7 @@ runs:
       run: |
         git config user.name 'github-actions[bot]'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-        git add .gitmodules .github/catalog*.json catalog-feed.json README.md assets/brands custom_components/seb5594_integration_catalog/catalog.json
+        git add .gitmodules .github/catalog*.json catalog-feed.json README.md README.de.md scripts/sync_catalog.py scripts/catalog_excerpt.py templates/README.md templates/README.de.md tests/test_catalog.py assets/brands custom_components/seb5594_integration_catalog/catalog.json
         if ! git diff --cached --quiet; then
           git commit -m 'chore: synchronize latest integration releases'
           git push

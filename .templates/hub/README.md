@@ -1,7 +1,6 @@
 {{HEADER}}
 
-Apps for the Supervisor, custom integrations and dashboard cards for HACS, from one pipeline. This page
-is generated from the catalogs and always shows the versions they currently pin.
+🏠 Welcome to my Home Assistant projects! From Supervisor apps to custom integrations and dashboard cards, everything here comes together through a shared pipeline. This page is generated from the catalogs and shows the versions they currently pin.
 
 ## Get started
 

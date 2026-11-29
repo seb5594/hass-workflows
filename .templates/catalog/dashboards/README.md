@@ -22,9 +22,7 @@ editor, a theme in your profile settings.
 
 ## Support
 
-Questions or problems? Open an issue on GitHub, but in the repository of the project concerned: every
-card and theme lives in its own repository, linked in its entry above. Issues opened here cannot be
-handled.
+💬 Questions, ideas or something not working as expected? Please open an issue in the GitHub repository of the card or theme in question. You'll find the link in its catalog entry above.
 
 {{SUPPORT}}
 
