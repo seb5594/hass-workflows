@@ -2,7 +2,6 @@
 import html
 import json
 import re
-from pathlib import Path
 from urllib.parse import quote
 
 import badgekit
@@ -152,7 +151,7 @@ def source_teasers(root, folder, bundled):
 
 def package_name(item, owner):
     """Count only the collection owner's actual GHCR image, not an unrelated upstream package."""
-    image = item.get("image", "")
+    image = item.get("image") or item.get("built_image", "")
     prefix = f"ghcr.io/{owner.lower()}/"
     if isinstance(image, str) and image.startswith(prefix):
         name = image[len(prefix):]
