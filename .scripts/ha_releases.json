@@ -11,7 +11,7 @@
   {"homeassistant": "2023.6.3", "plugin": "0.13.39", "python": "3.10", "note": "last release without entity name translations"},
   {"homeassistant": "2023.7.3", "plugin": "0.13.45", "python": "3.10", "note": "last release on Python 3.10"},
   {"homeassistant": "2023.12.3", "plugin": "0.13.85", "python": "3.11"},
-  {"homeassistant": "2024.3.3", "plugin": "0.13.109", "python": "3.11", "note": "last release on Python 3.11, before frozen entity descriptions"},
+  {"homeassistant": "2024.3.3", "plugin": "0.13.109", "python": "3.11", "note": "last release on Python 3.11, before frozen entity descriptions", "pins": ["josepy<2"]},
   {"homeassistant": "2024.6.4", "plugin": "0.13.136", "python": "3.12", "note": "ConfigFlowResult and reconfigure flows; static paths still blocking", "pins": ["josepy<2"]},
   {"homeassistant": "2024.7.4", "plugin": "0.13.148", "python": "3.12", "note": "static paths are registered asynchronously", "pins": ["josepy<2"]},
   {"homeassistant": "2024.11.3", "plugin": "0.13.184", "python": "3.12", "note": "options flows get their entry injected", "pins": ["josepy<2"]},
