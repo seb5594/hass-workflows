@@ -29,6 +29,7 @@ import live
 import metrics
 import remote
 import templating
+from common import image_repository
 
 ENGINE = config.ENGINE_ROOT
 KIND = os.environ.get("CATALOG_KIND", "apps")
@@ -89,6 +90,8 @@ def app_metadata(folder):
         raise ValueError(f"No Home Assistant app configuration found in {folder.name}.")
     for item in apps:
         app_folder = folder / item['path']
+        # Apps without an explicit image still publish through the shared build pipeline.
+        item['built_image'] = image_repository(OWNER, item['slug'], root=folder)
         item['readmes'] = app_catalog.localized_readmes(folder, app_folder, item['description'], len(apps) > 1)
         item['teasers'] = app_catalog.source_teasers(folder, app_folder, len(apps) > 1)
     return apps
