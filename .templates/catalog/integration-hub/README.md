@@ -29,7 +29,7 @@ Welcome to my collection of Home Assistant integrations! 🏠 From little helper
 
 {{STATISTICS}}
 
-Here you can find all my integrations in one place. Tap a project name or a metric to jump straight to its details.
+What does the integration do? Which version do I need? Here's everything at a glance! Tap a project name or a metric to jump straight to its details.
 
 {{OVERVIEW}}
 

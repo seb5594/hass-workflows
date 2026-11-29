@@ -87,6 +87,123 @@ def localized_readme(files, fallback, language):
     return {"description": html.escape(fallback, quote=False), "path": path}
 
 
+TEASERS = {
+    "car_tires_season": ("Know when it's time to change tires.", "Den richtigen Zeitpunkt für den Reifenwechsel finden."),
+    "ubpet_cat_litter_hub": ("Smart litter boxes and visit statistics.", "Smarte Katzenklos und ihre Besuchsstatistik im Blick."),
+    "cigarette_vending_finder": ("Locate nearby mapped cigarette vending machines.", "Erfasste Zigarettenautomaten in der Nähe finden."),
+    "config_entry_panel": ("Give regular users access to integration settings.", "Integrationseinstellungen auch für normale Nutzer."),
+    "custom_integration_translator": ("Edit HACS translations, phrase by phrase.", "HACS-Übersetzungen Phrase für Phrase bearbeiten."),
+    "deepl_translator": ("Translate texts and documents with DeepL.", "Texte und Dokumente mit DeepL übersetzen."),
+    "escpos_printer": ("Print receipts, labels and QR codes from automations.", "Belege, Etiketten und QR-Codes per Automation drucken."),
+    "escpos_designer": ("Design thermal print layouts right in your browser.", "Thermodruck-Layouts direkt im Browser gestalten."),
+    "google_translator": ("Google Translate for automations, even without an account.", "Google-Übersetzungen auch ohne Konto."),
+    "medication_monitoring": ("Track medication schedules and missed doses locally.", "Medikamente und verpasste Einnahmen lokal im Blick."),
+    "ninebot_e_scooters": ("Connect your Ninebot or Xiaomi scooter locally.", "Ninebot- und Xiaomi-E-Scooter lokal anbinden."),
+    "perdis_roster": ("Your next shift, straight from PERDIS.", "Dein nächster Dienst direkt aus PERDIS."),
+    "pulseaudio_loopback": ("Fine-tune PulseAudio loopback routing.", "PulseAudio-Loopback und Audio-Routing feinjustieren."),
+    "pwa_app_studio": ("Turn dashboards into your own web apps.", "Aus Dashboards eigene Web-Apps machen."),
+    "rockstar_companion": ("Track GTA VI progress and play sessions.", "GTA-VI-Fortschritt und Spielzeiten erfassen."),
+    "vacuum_mapguard": ("Clean room by room without losing your saved map.", "Raum für Raum reinigen, ohne die Karte zu verlieren."),
+}
+
+
+TEASER_LIMIT = 72
+
+
+def clean_teaser(value):
+    """Normalize Markdown prose before testing length or uniqueness."""
+    value = html.unescape(value)
+    value = re.sub(r"!?\[([^\]]+)\]\([^)]*\)", r"\1", value)
+    value = re.sub(r"<[^>]*>|[*\x60~]", "", value)
+    return " ".join(value.split())
+
+
+def teaser_key(value):
+    """Ignore case, punctuation and whitespace when detecting duplicate teasers."""
+    return "".join(c for c in clean_teaser(value).casefold() if c.isalnum())
+
+
+def compact_teaser(value, limit=TEASER_LIMIT):
+    """Prefer a complete short sentence, otherwise keep a useful word-boundary excerpt."""
+    value = clean_teaser(value)
+    if len(value) <= limit:
+        return value
+    first = re.split(r"(?<=[.!?])\s+", value, maxsplit=1)[0]
+    if 12 <= len(first) <= limit:
+        return first
+    prefix = value[:limit - 1]
+    return (prefix.rsplit(" ", 1)[0] if " " in prefix else prefix) + "…"
+
+
+def source_teasers(files):
+    """Optional author-written summaries from the same immutable release archive."""
+    raw = files.get(".github/catalog-summary.json")
+    if raw is None:
+        return {}
+    try:
+        data = json.loads(raw)
+    except (UnicodeError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        language: clean_teaser(value)
+        for language, value in data.items()
+        if language in {"en", "de"} and isinstance(value, str)
+        and 4 <= len(clean_teaser(value)) <= TEASER_LIMIT and teaser_key(value)
+    }
+
+
+def select_teasers(items, language):
+    """Use explicit summaries first, then metadata; resolve duplicates in stable domain order."""
+    chosen, used = {}, set()
+    candidates = []
+    for item in items:
+        domain = item["domain"]
+        supplied = item.get("teasers", {})
+        curated = TEASERS.get(domain)
+        doc = item.get("readmes", {}).get(language, {})
+        metadata = item.get("description", "")
+        fallback = item.get("name", domain)
+        if supplied.get(language):
+            priority, value = 0, supplied[language]
+        elif curated:
+            priority, value = 1, curated[language == "de"]
+        elif language == "de" and supplied.get("en") and doc.get("path") != "README.de.md":
+            priority, value = 2, supplied["en"]
+        else:
+            priority = 3
+            # A short localized introduction is preferable to an English repository description.
+            prose = clean_teaser(doc.get("description", ""))
+            metadata = clean_teaser(metadata)
+            if prose and len(prose) <= TEASER_LIMIT:
+                value = prose
+            elif language == "de" and doc.get("path") == "README.de.md" and prose:
+                value = prose
+            else:
+                value = metadata or prose or fallback
+        candidates.append((priority, domain, compact_teaser(value) or compact_teaser(fallback)))
+    for _, domain, value in sorted(candidates):
+        key = teaser_key(value)
+        if not key or key in used:
+            # A domain suffix is meaningful and independent of discovery order.
+            suffix = " · " + domain.replace("_", " ")
+            if len(suffix) > 32:
+                suffix = " · " + domain[:15] + "-" + hashlib.sha256(domain.encode()).hexdigest()[:8]
+            stem = compact_teaser(value, TEASER_LIMIT - len(suffix)).rstrip("… ")
+            value = stem + suffix
+            key = teaser_key(value)
+            serial = 0
+            while not key or key in used:
+                serial += 1
+                suffix = " · " + hashlib.sha256(f"{domain}:{serial}".encode()).hexdigest()[:12]
+                value = compact_teaser(stem, TEASER_LIMIT - len(suffix)).rstrip("… ") + suffix
+                key = teaser_key(value)
+        chosen[domain] = value
+        used.add(key)
+    return chosen
+
+
 def inspect_repository(repo):
     repository = repo["full_name"]
     try:
@@ -158,6 +275,7 @@ def inspect_repository(repo):
             language: localized_readme(files, repo.get("description") or manifest["name"], language)
             for language in ("en", "de")
         },
+        "teasers": source_teasers(files),
         "changelog": next((p for p in ("CHANGELOG.md", "CHANGES.md") if p in files), ""),
         "ci": next((p.split("/")[-1] for p in (
             ".github/workflows/ci.yml", ".github/workflows/test.yml"
@@ -249,10 +367,21 @@ def read_statistics():
 
 
 
-def badge(label, message, color="1877A5", url=""):
+def html_link(label, url):
+    """Escape both the visible label and the destination of a GitHub-safe link."""
+    return f'<a href="{html.escape(url, quote=True)}">{label}</a>'
+
+
+def badge_image(label, src, height, url=""):
+    """Render a badge at its tier height; GitHub Mobile preserves the image attributes."""
+    image = (f'<img src="{html.escape(src, quote=True)}" '
+             f'alt="{html.escape(label, quote=True)}" height="{height}">')
+    return html_link(image, url) if url else image
+
+
+def badge(label, message, color="1877A5", url="", height=24):
     src = f"https://img.shields.io/static/v1?label={quote(label)}&message={quote(message)}&color={color}&style=flat"
-    image = f"![{label}: {message}]({src})"
-    return f"[{image}]({url})" if url else image
+    return badge_image(f"{label}: {message}", src, height, url)
 
 
 LABELS = {
@@ -312,7 +441,7 @@ def overview_row(item, description, membership, count_text, labels):
     target = "#" + project_anchor(item)
     logo = html.escape(item["logo"], quote=True)
     name = overview_text(item["name"])
-    summary = overview_text(description, 96)
+    summary = overview_text(description)
     version = overview_text(item["release_tag"])
     minimum = overview_text(item["homeassistant"]) if item["homeassistant"] else "—"
     icon = {True: "✅", False: "➕", None: "❔"}[membership]
@@ -338,6 +467,7 @@ def render_readme(items, statistics=None, language="en"):
         "| :--- | :---: | :---: | ---: |",
     ]
     cards = []
+    teasers = select_teasers(items, language)
     totals, listed = [], 0
     memberships_known = 0
     for item in items:
@@ -354,32 +484,47 @@ def render_readme(items, statistics=None, language="en"):
             totals.append(count)
         listed += membership is True
         name = html.escape(item["name"], quote=False)
-        version = badge(labels["release"], item["release_tag"], url=item["release_url"])
-        minimum = badge("Home Assistant", "≥ " + item["homeassistant"]) if item["homeassistant"] else ""
-        checks = (f"[![{labels['checks']}](https://img.shields.io/github/check-runs/{repo}/{item['commit']}?label={quote(labels['checks'])})]({url}/commit/{item['commit']}/checks)"
-                  if item["ci"] else "")
+        version = badge(labels["release"], item["release_tag"], url=item["release_url"], height=26)
+        minimum = badge("Home Assistant", "≥ " + item["homeassistant"], height=26) if item["homeassistant"] else ""
+        checks = (badge_image(labels["checks"],
+                              f"https://img.shields.io/github/check-runs/{repo}/{item['commit']}?label={quote(labels['checks'])}",
+                              22, f"{url}/commit/{item['commit']}/checks") if item["ci"] else "")
         test_value = item["tests"].replace(" passed", " bestanden") if language == "de" else item["tests"]
-        tests = badge(labels["tests"], test_value, "2F855A") if test_value else ""
-        downloads = f"[![{labels['downloads']}](https://img.shields.io/github/downloads/{repo}/{quote(item['release_tag'], safe='')}/total?label={quote(labels['downloads'])})]({item['package_url']})"
-        issues = f"[![{labels['issues']}](https://img.shields.io/github/issues/{repo}?label={quote(labels['issues'])})]({url}/issues)"
-        changelog = f" · [{labels['changelog']}]({url}/blob/{item['commit']}/{item['changelog']})" if item["changelog"] else ""
+        tests = badge(labels["tests"], test_value, "2F855A", height=22) if test_value else ""
+        downloads = badge_image(labels["downloads"],
+                                f"https://img.shields.io/github/downloads/{repo}/{quote(item['release_tag'], safe='')}/total?label={quote(labels['downloads'])}",
+                                20, item["package_url"])
+        issues = badge_image(labels["issues"],
+                             f"https://img.shields.io/github/issues/{repo}?label={quote(labels['issues'])}",
+                             20, f"{url}/issues")
+        changelog = (" · " + html_link(html.escape(labels["changelog"]),
+                     f"{url}/blob/{item['commit']}/{item['changelog']}")) if item["changelog"] else ""
         doc = item.get("readmes", {}).get(language, {})
         description = doc.get("description") or html.escape(item["description"], quote=False)
-        overview.append(overview_row(item, description, membership, count_text, labels))
+        overview.append(overview_row(item, teasers[item["domain"]], membership, count_text, labels))
         anchor = project_anchor(item)
         doc_path = doc.get("path", "")
         doc_url = f"{url}/blob/{item['commit']}/{doc_path}" if doc_path else f"{url}/tree/{item['commit']}"
         doc_label = labels["fallback"] if language == "de" and doc_path == "README.md" else labels["docs"]
-        rows = [" ".join(filter(None, (version, minimum))), " ".join(filter(None, (checks, tests))), f"{downloads} {issues}"]
-        badges = "\n\n".join(row for row in rows if row)
+        rows = [
+            "📲 " + html_link(f"<strong>{html.escape(labels['install'])}</strong>", hacs)
+            + " · 📖 " + html_link(html.escape(doc_label), doc_url),
+            " ".join(filter(None, (version, minimum))),
+            " ".join(filter(None, (checks, tests))),
+            f"{downloads} {issues}",
+            f"<strong>{html.escape(marketplace)}</strong> · ⬇ "
+            + html_link(f"{html.escape(labels['total'])}: {count_text}", f"{url}/releases"),
+            "📦 " + html_link(html.escape(labels["package"]), item["package_url"]) + changelog
+            + " · " + html_link(html.escape(labels["repository"]), url),
+        ]
+        # GitHub Mobile adds margins between Markdown paragraphs. One HTML paragraph
+        # with line breaks keeps the badge tiers and their links visually connected.
+        facts = "<p>\n  " + "<br>\n  ".join(row for row in rows if row) + "\n</p>"
         cards.append(
             f'<a name="{anchor}"></a>\n\n'
-            f"### <img src=\"{item['logo']}\" height=\"48\" alt=\"\"> {name}\n\n"
+            f"### <img src=\"{item['logo']}\" height=\"48\" alt=\"\"><br>{name}\n\n"
             f"{description}\n\n"
-            f"📲 [**{labels['install']}**]({hacs}) · 📖 [{doc_label}]({doc_url})\n\n"
-            f"{badges}\n\n"
-            f"**{marketplace}** · ⬇ [{labels['total']}: {count_text}]({url}/releases)\n\n"
-            f"📦 [{labels['package']}]({item['package_url']}){changelog} · [{labels['repository']}]({url})\n\n"
+            f"{facts}\n\n"
             f"<details>\n<summary>{labels['details']}</summary>\n\n"
             f"- Domain: " + chr(96) + item["domain"] + chr(96) + "\n"
             f"- {labels['published']}: [{item['release_tag']}]({item['release_url']})\n"
