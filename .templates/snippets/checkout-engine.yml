@@ -1,3 +1,4 @@
+# Reuse the shared engine instead of duplicating workflow code in every project.
 - uses: actions/checkout@v7
   with:
     repository: __ENGINE_REPOSITORY__

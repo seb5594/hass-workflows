@@ -1,3 +1,4 @@
+# Check out the project without retaining Git credentials in the working tree.
 - uses: actions/checkout@v7
   with:
     persist-credentials: false

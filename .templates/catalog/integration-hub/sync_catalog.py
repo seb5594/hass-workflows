@@ -267,6 +267,10 @@ LABELS = {
         "stats": "Downloads count release asset downloads across all published GitHub releases, including pre-releases. GitHub-generated source archives are excluded. Repeat downloads count again, so these figures do not measure unique users or active installations.",
         "updated": "Data checked on {date} (UTC), refreshed by the hourly catalog sync.",
         "official": "Official HACS / Marketplace catalog",
+        "overview_project": "🧩 Integration", "overview_version": "📦 Release / HA",
+        "overview_marketplace": "Store", "overview_downloads": "⬇ Downloads",
+        "back": "Back to overview", "repository": "GitHub repository",
+        "legend": "✅ Listed in the official store · ➕ Add as a custom repository · ❔ Unknown. Click any linked value to jump to the project.",
     },
     "de": {
         "release": "Version", "checks": "Release-Prüfungen", "tests": "Tests", "downloads": "Downloads",
@@ -279,8 +283,47 @@ LABELS = {
         "stats": "Gezählt werden Downloads von Release-Dateien aller veröffentlichten GitHub-Releases einschließlich Vorabversionen. Automatisch erzeugte Quellcodearchive sind ausgeschlossen. Mehrfachdownloads werden mitgezählt; die Zahlen entsprechen weder eindeutigen Nutzern noch aktiven Installationen.",
         "updated": "Datenstand: {date} (UTC), stündliche Aktualisierung durch den Katalog-Sync.",
         "official": "Offizieller HACS-/Marketplace-Katalog",
+        "overview_project": "🧩 Integration", "overview_version": "📦 Release / HA",
+        "overview_marketplace": "Store", "overview_downloads": "⬇ Downloads",
+        "back": "Zurück zur Übersicht", "repository": "GitHub-Repository",
+        "legend": "✅ Im offiziellen Store gelistet · ➕ Als benutzerdefiniertes Repository hinzufügen · ❔ Unbekannt. Klicke auf einen verlinkten Wert, um direkt zur Integration zu springen.",
     },
 }
+
+
+def project_anchor(item):
+    """Keep same-page links independent of translated names and GitHub heading slugs."""
+    return "integration-" + item["domain"].replace("_", "-")
+
+
+def overview_text(value, limit=None):
+    """Plain text for compact HTML links inside Markdown table cells."""
+    value = html.unescape(value)
+    value = re.sub(r"[*\x60~]", "", value)
+    value = " ".join(value.split())
+    if limit and len(value) > limit:
+        shortened = value[:limit - 1]
+        value = (shortened.rsplit(" ", 1)[0] if " " in shortened else shortened) + "…"
+    return html.escape(value, quote=True).replace("|", "&#124;")
+
+
+def overview_row(item, description, membership, count_text, labels):
+    """All four cells lead to the same detail section; GitHub strips row click handlers."""
+    target = "#" + project_anchor(item)
+    logo = html.escape(item["logo"], quote=True)
+    name = overview_text(item["name"])
+    summary = overview_text(description, 96)
+    version = overview_text(item["release_tag"])
+    minimum = overview_text(item["homeassistant"]) if item["homeassistant"] else "—"
+    icon = {True: "✅", False: "➕", None: "❔"}[membership]
+    status = labels[{True: "listed", False: "custom", None: "unknown"}[membership]]
+    cells = (
+        f'<img src="{logo}" height="28" alt=""> <strong>{name}</strong><br><sub>{summary}</sub>',
+        f'{version}<br><sub>HA ≥ {minimum}</sub>' if minimum != "—" else f'{version}<br><sub>HA —</sub>',
+        f'<span title="{html.escape(status, quote=True)}">{icon}</span>',
+        count_text,
+    )
+    return "| " + " | ".join(f'<a href="{target}">{cell}</a>' for cell in cells) + " |"
 
 
 def render_readme(items, statistics=None, language="en"):
@@ -290,7 +333,11 @@ def render_readme(items, statistics=None, language="en"):
     body = (ROOT / "templates" / template).read_text("utf-8")
     statistics = read_statistics() if statistics is None else statistics
     repository_statistics = statistics.get("repositories", {})
-    overview, cards = [], []
+    overview = [
+        "| " + " | ".join(labels[key] for key in ("overview_project", "overview_version", "overview_marketplace", "overview_downloads")) + " |",
+        "| :--- | :---: | :---: | ---: |",
+    ]
+    cards = []
     totals, listed = [], 0
     memberships_known = 0
     for item in items:
@@ -307,7 +354,6 @@ def render_readme(items, statistics=None, language="en"):
             totals.append(count)
         listed += membership is True
         name = html.escape(item["name"], quote=False)
-        overview.append(f"- **[{name}]({url})** · [{item['release_tag']}]({item['release_url']})")
         version = badge(labels["release"], item["release_tag"], url=item["release_url"])
         minimum = badge("Home Assistant", "≥ " + item["homeassistant"]) if item["homeassistant"] else ""
         checks = (f"[![{labels['checks']}](https://img.shields.io/github/check-runs/{repo}/{item['commit']}?label={quote(labels['checks'])})]({url}/commit/{item['commit']}/checks)"
@@ -319,31 +365,34 @@ def render_readme(items, statistics=None, language="en"):
         changelog = f" · [{labels['changelog']}]({url}/blob/{item['commit']}/{item['changelog']})" if item["changelog"] else ""
         doc = item.get("readmes", {}).get(language, {})
         description = doc.get("description") or html.escape(item["description"], quote=False)
+        overview.append(overview_row(item, description, membership, count_text, labels))
+        anchor = project_anchor(item)
         doc_path = doc.get("path", "")
         doc_url = f"{url}/blob/{item['commit']}/{doc_path}" if doc_path else f"{url}/tree/{item['commit']}"
         doc_label = labels["fallback"] if language == "de" and doc_path == "README.md" else labels["docs"]
         rows = [" ".join(filter(None, (version, minimum))), " ".join(filter(None, (checks, tests))), f"{downloads} {issues}"]
         badges = "\n\n".join(row for row in rows if row)
         cards.append(
+            f'<a name="{anchor}"></a>\n\n'
             f"### <img src=\"{item['logo']}\" height=\"48\" alt=\"\"> {name}\n\n"
             f"{description}\n\n"
-            f"[**{labels['install']}**]({hacs}) · [{doc_label}]({doc_url})\n\n"
+            f"📲 [**{labels['install']}**]({hacs}) · 📖 [{doc_label}]({doc_url})\n\n"
             f"{badges}\n\n"
-            f"**{marketplace}** · [{labels['total']}: {count_text}]({url}/releases)\n\n"
-            f"[{labels['package']}]({item['package_url']}){changelog}\n\n"
+            f"**{marketplace}** · ⬇ [{labels['total']}: {count_text}]({url}/releases)\n\n"
+            f"📦 [{labels['package']}]({item['package_url']}){changelog} · [{labels['repository']}]({url})\n\n"
             f"<details>\n<summary>{labels['details']}</summary>\n\n"
             f"- Domain: " + chr(96) + item["domain"] + chr(96) + "\n"
             f"- {labels['published']}: [{item['release_tag']}]({item['release_url']})\n"
             f"- {labels['source']}: [" + chr(96) + f"integrations/{item['domain']}" + chr(96) + f"](integrations/{item['domain']}) ({labels['submodule']})\n"
             f"- {labels['pinned']}: [" + chr(96) + item["commit"][:7] + chr(96) + f"]({url}/commit/{item['commit']})\n\n"
-            f"</details>\n"
+            f"</details>\n\n[⬆ {labels['back']}](#catalog-overview)\n"
         )
     source = statistics.get("catalog_commit", "master")
     membership_total = f"{listed} / {len(items)}" if memberships_known == len(items) else "—"
     download_total = format_count(sum(totals), language) if len(totals) == len(items) else "—"
     summary = (
-        f"**{len(items)} {labels['integration']}** · "
-        f"**{membership_total} Marketplace** · **{labels['total']}: {download_total}**\n\n"
+        f"🧩 **{len(items)} {labels['integration']}** · "
+        f"✅ **{membership_total} Marketplace** · ⬇ **{labels['total']}: {download_total}**\n\n"
         f"[{labels['official']}](https://github.com/hacs/default/blob/{source}/integration). "
         f"{labels['stats']}"
     )
@@ -351,7 +400,7 @@ def render_readme(items, statistics=None, language="en"):
         summary += " " + labels["updated"].format(date=statistics["date"])
     body = body.replace("{{STATISTICS}}", summary)
     body = body.replace("{{COUNT}}", str(len(items)))
-    body = body.replace("{{OVERVIEW}}", "\n".join(overview))
+    body = body.replace("{{OVERVIEW}}", "\n".join(overview) + "\n\n" + labels["legend"])
     return body.replace("{{INTEGRATIONS}}", "\n---\n\n".join(cards))
 
 

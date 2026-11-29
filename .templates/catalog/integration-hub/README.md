@@ -16,11 +16,22 @@
 
 <p align="center">
   <strong>🇬🇧 English</strong> · <a href="README.de.md">🇩🇪 Deutsch</a><br>
-  <a href="#install">Install</a> · <a href="#integrations">Integrations</a> · <a href="#support">Support</a>
+  <a href="#catalog-overview">📋 Overview</a> · <a href="#install">📲 Install</a> · <a href="#integrations">🧩 Integrations</a> · <a href="#support">💬 Support</a>
 </p>
 
-Custom integrations by **[seb5594](https://github.com/seb5594)**, in one place.
-Browse by the name you see in Home Assistant, check each project's status, and install what you need.
+Welcome to my collection of Home Assistant integrations! 🏠 From little helpers for everyday use to smart home devices I want to integrate into my own setup, this is where you'll find my projects. Pick whatever is useful for your smart home – every integration can be installed individually.
+
+---
+
+<a name="catalog-overview"></a>
+
+## At a glance
+
+{{STATISTICS}}
+
+Here you can find all my integrations in one place. Tap a project name or a metric to jump straight to its details.
+
+{{OVERVIEW}}
 
 ---
 
@@ -31,7 +42,7 @@ Browse by the name you see in Home Assistant, check each project's status, and i
 
 **Individual integration:** use its **Open in HACS** link below. HACS manages that integration's updates directly.
 
-**One repository to discover them all:** add this repository to HACS as an **Integration**, download it, and restart Home Assistant. Under **Settings → Devices & services**, select **Configure** on the discovered **seb5594's Integration Hub** card. By default, the hub automatically adds the catalog's individual repositories to HACS and notifies you when new integrations appear.
+**Optional – discover all projects with one hub:** add this repository to HACS as an **Integration**, download it, and restart Home Assistant. Under **Settings → Devices & services**, select **Configure** on the discovered **seb5594's Integration Hub** card. By default, the hub automatically adds the catalog's individual repositories to HACS and notifies you when new integrations appear.
 
 Discovery uses the local Home Assistant mDNS announcement (Zeroconf, enabled by default). If unavailable, use **Add integration** and search for the hub.
 
@@ -49,17 +60,6 @@ Automatic registration uses HACS' internal runtime registry and is **experimenta
 **Release packages only:** the catalog uses GitHub's latest published non-draft, non-prerelease release for each project. Version labels link to that exact tag, and package links point to its uploaded integration ZIP. Projects without a published release package are omitted until one is available. HACS remains the only installer and update manager.
 
 **[🇬🇧 Installation, updates and removal →](docs/INSTALL.md)** · **[🇩🇪 Deutsche Anleitung →](docs/INSTALL.de.md)** · [HACS repository requirements](https://www.hacs.dev/docs/publish/integration/)
-
-</details>
-
-## At a glance
-
-{{STATISTICS}}
-
-<details>
-<summary>Browse all {{COUNT}} integrations</summary>
-
-{{OVERVIEW}}
 
 </details>
 
@@ -104,11 +104,11 @@ To work on the sources locally, run `git submodule update --init --recursive` af
 For a device or integration problem, open an issue in that integration's source repository linked above.
 For catalog discovery, installation or backup problems, [open an issue here](https://github.com/seb5594/Home-Assistant-Integrations/issues).
 
-## Say thanks
+## Say thanks ☕
 
-All my projects are built in my spare time, just for the fun of it. Still, they take a lot of time and care, and many of the smart home gadgets I buy end up here because I want to make them cloud-free and smart-home ready. Every bit of support means a lot to me.
+I spend a lot of my free time building these projects because I genuinely enjoy turning new Home Assistant ideas into something useful and sharing them with the community. Many of the smart home gadgets I buy end up here sooner or later – preferably local and cloud-free! As much as I enjoy it, there is still a lot of time and work behind each project.
 
-If my work helped you or turned out to be useful, show your appreciation with a hot drink for my next sleepless night.
+If you like one of my projects or it makes your everyday life a little easier, a GitHub star ⭐, feedback or a hot drink for my next sleepless night would mean a lot to me. Every bit of support keeps me motivated to bring more ideas to life!
 
 [![PayPal](https://img.shields.io/static/v1?label=Support&message=PayPal&color=0070BA&logo=paypal&logoColor=white&style=for-the-badge)](https://paypal.me/seb5594) [![Buy Me a Coffee](https://img.shields.io/static/v1?label=Support&message=Buy%20Me%20a%20Coffee&color=FFDD00&logo=buy-me-a-coffee&logoColor=black&style=for-the-badge)](https://buymeacoffee.com/seb5594)
 

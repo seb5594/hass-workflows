@@ -100,13 +100,8 @@ def support_badges():
     return [support_badge(name) for name in config.SUPPORT]
 
 
-SUPPORT_HEADING = "## Say thanks"
-SUPPORT_TEXT = (
-    "All my projects are built in my spare time, just for the fun of it. Still, they take a lot of time "
-    "and care, and many of the smart home gadgets I buy end up here because I want to make them "
-    "cloud-free and smart-home ready. Every bit of support means a lot to me.\n\n"
-    "If my work helped you or turned out to be useful, show your appreciation with a hot drink for my "
-    "next sleepless night.")
+SUPPORT_HEADING = "## Say thanks ☕"
+SUPPORT_TEXT = "I spend a lot of my free time building these projects because I genuinely enjoy turning new Home Assistant ideas into something useful and sharing them with the community. Many of the smart home gadgets I buy end up here sooner or later – preferably local and cloud-free! As much as I enjoy it, there is still a lot of time and work behind each project.\n\nIf you like one of my projects or it makes your everyday life a little easier, a GitHub star ⭐, feedback or a hot drink for my next sleepless night would mean a lot to me. Every bit of support keeps me motivated to bring more ideas to life!"
 
 
 def support_section():

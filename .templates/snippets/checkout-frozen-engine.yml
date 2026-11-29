@@ -1,3 +1,4 @@
+# Freeze the engine at the release run's selected commit for reproducible builds.
 - uses: actions/checkout@v7
   with:
     repository: __ENGINE_REPOSITORY__
