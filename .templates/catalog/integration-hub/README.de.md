@@ -29,7 +29,7 @@ Willkommen in meiner Sammlung an Home-Assistant-Integrationen! 🏠 Hier findest
 
 {{STATISTICS}}
 
-Hier findest du alle meine Integrationen auf einen Blick. Tippe auf den Projektnamen oder eine Kennzahl, um direkt zu den Details zu springen.
+Was macht die Integration? Welche Version brauche ich? Hier siehst du es auf einen Blick! Tippe auf den Projektnamen oder eine Kennzahl, um direkt zu den Details zu springen.
 
 {{OVERVIEW}}
 
