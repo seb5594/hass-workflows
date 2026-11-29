@@ -6,7 +6,7 @@ import re
 import unittest
 from pathlib import Path
 
-from scripts.sync_catalog import localized_readme, render_readme
+from scripts.sync_catalog import localized_readme, project_anchor, render_readme
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,8 +20,17 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(rendered, (ROOT / "README.md").read_text("utf-8"))
         german = render_readme(self.items, language="de")
         self.assertEqual(german, (ROOT / "README.de.md").read_text("utf-8"))
-        self.assertNotIn("| ---", rendered)
-        self.assertNotIn("| ---", german)
+        self.assertIn("| :--- | :---: | :---: | ---: |", rendered)
+        self.assertIn("| :--- | :---: | :---: | ---: |", german)
+        for page in (rendered, german):
+            self.assertEqual(page.count('<a name="catalog-overview"></a>'), 1)
+            for item in self.items:
+                anchor = project_anchor(item)
+                self.assertEqual(page.count(f'<a name="{anchor}"></a>'), 1)
+                row = next(line for line in page.splitlines() if line.startswith("| ") and f'href="#{anchor}"' in line)
+                self.assertEqual(row.count(f'href="#{anchor}"'), 4)
+                self.assertEqual(row.count("|"), 5)
+            self.assertEqual(page.count("](#catalog-overview)"), len(self.items))
         self.assertIn("README.de.md", rendered)
         self.assertIn("README.md", german)
         for item in self.items:
