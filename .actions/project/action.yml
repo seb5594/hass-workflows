@@ -34,7 +34,7 @@ runs:
         IS_TEMPLATE: ${{ github.event.repository.is_template }}
       run: python "$ENGINE/.scripts/project.py" inspect >> "$GITHUB_OUTPUT"
     # Dashboards (cards) and integrations with a frontend/ folder are built with Node; the engine scripts stay Python.
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@v7
       if: steps.project.outputs.kind == 'dashboard' || steps.project.outputs.frontend == 'true'
       with:
         node-version: 24
