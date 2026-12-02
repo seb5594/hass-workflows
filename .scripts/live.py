@@ -34,6 +34,11 @@ def fetch(repository, workflow="ci.yml", token=None):
     open_issues = max(info.get("open_issues_count", 0) - open_pulls, 0)
     releases = [r for r in _json(f"{API}/repos/{repository}/releases?per_page=100", token)
                 if not r.get("draft")]
+    # The release list is ordered by tag/commit creation, which can differ from GitHub's Latest selection.
+    latest = _optional(f"{API}/repos/{repository}/releases/latest", {}, token)
+    if not latest and releases:
+        # Keep the version visible for repositories that have only published prereleases.
+        latest = max(releases, key=lambda release: release.get("published_at") or "")
     runs = _optional(f"{API}/repos/{repository}/actions/workflows/{workflow}/runs?per_page=1", {}, token)
     return {
         "license": (info.get("license") or {}).get("spdx_id") or "",
@@ -41,7 +46,7 @@ def fetch(repository, workflow="ci.yml", token=None):
         "forks": info.get("forks_count", 0),
         "issues": open_issues,
         "releases": len(releases),
-        "latest_tag": releases[0]["tag_name"] if releases else "",
+        "latest_tag": latest.get("tag_name", ""),
         "downloads": sum(downloads(release) for release in releases),
         "builds": runs.get("total_count", 0),
     }

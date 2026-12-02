@@ -1,4 +1,5 @@
 """The small shared modules: templating, git operations, badge ordering."""
+import json
 import subprocess
 import unittest
 from unittest import mock
@@ -84,7 +85,8 @@ class LiveFacts(unittest.TestCase):
 
     ANSWERS = {
         "/pulls": '[{"number": 9}]',
-        "/releases": '[{"draft": false, "tag_name": "v1.2.0", "assets": [{"download_count": 4}]}, '
+        "/releases/latest": '{"tag_name": "v1.2.0"}',
+        "/releases?": '[{"draft": false, "tag_name": "v1.1.0", "assets": [{"download_count": 4}]}, '
         '{"draft": true, "tag_name": "v1.3.0", "assets": []}]',
         "/actions/workflows/": '{"total_count": 7}',
     }
@@ -100,6 +102,20 @@ class LiveFacts(unittest.TestCase):
         self.assertEqual(facts, {"license": "MIT", "stars": 2, "forks": 1, "issues": 3, "releases": 1,
                                  "latest_tag": "v1.2.0", "downloads": 4, "builds": 7})
         self.assertTrue(all(call.args[2] == "secret" for call in request.call_args_list))
+
+    def test_prerelease_only_repositories_show_the_last_published_version(self):
+        def answer(url, accept, token=None, data=None):
+            if url.endswith("/releases/latest"):
+                raise RuntimeError(f"GitHub returned HTTP 404: {url}")
+            if "/releases?" in url:
+                return json.dumps([
+                    {"tag_name": "v1.0.0b1", "published_at": "2026-11-25T00:00:00Z"},
+                    {"tag_name": "v1.0.0b2", "published_at": "2026-11-26T00:00:00Z"},
+                ])
+            return self.answer(url, accept, token, data)
+
+        with mock.patch.object(github_api, "_request", side_effect=answer):
+            self.assertEqual(live.fetch("seb5594/demo")["latest_tag"], "v1.0.0b2")
 
     def test_a_missing_workflow_means_nothing_there(self):
         def missing(url, accept, token=None, data=None):
