@@ -2,10 +2,11 @@
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 import datetime
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -225,6 +226,52 @@ class Commands(InProject):
             self.assertTrue(all(str(constraints) in command for command in installs))
             self.assertIn("homeassistant==2024.7.4", constraints.read_text())
             self.assertIn("pyopenssl==24.1.0", constraints.read_text())
+
+
+class BackwardsProbe(InProject):
+    def targets(self):
+        return [
+            {"homeassistant": "2021.10.7", "python": "3.9", "plugin": "0.7.0"},
+            {"homeassistant": "2021.9.7", "python": "3.9", "plugin": "0.7.0"},
+        ]
+
+    def test_dependency_resolution_failure_is_recorded_as_the_first_boundary(self):
+        result_dir = self.root / "results"
+        output = self.root / "github-output"
+        summary = self.root / "github-summary"
+        matrix = [{"homeassistant": "2021.11.5", "python": "3.9", "plugin": "0.7.0"}]
+        install_failure = subprocess.CalledProcessError(1, ["uv", "pip", "install", "webauthn"])
+
+        with mock.patch.dict(os.environ, {
+                "HASS_PROBE_RESULT_DIR": str(result_dir),
+                "GITHUB_OUTPUT": str(output),
+                "GITHUB_STEP_SUMMARY": str(summary),
+        }), mock.patch("ha_refine.targets_before_month", return_value=self.targets()), \
+                mock.patch.object(ha_matrix, "test_release", side_effect=[{"regular": True}, install_failure]) as test, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(ha_matrix.probe_backwards(matrix), 0)
+
+        self.assertEqual(test.call_count, 2)
+        self.assertTrue(json.loads((result_dir / "2021.10.7.json").read_text())["passed"])
+        self.assertFalse(json.loads((result_dir / "2021.9.7.json").read_text())["passed"])
+        self.assertIn('"homeassistant":"2021.9.7"', output.read_text())
+        self.assertIn("First backward compatibility failure: Home Assistant 2021.9.7",
+                      summary.read_text())
+        self.assertIn("dependency resolution: FAILED", errors.getvalue())
+
+    def test_unrelated_setup_failure_still_fails_the_workflow(self):
+        result_dir = self.root / "results"
+        matrix = [{"homeassistant": "2021.11.5", "python": "3.9", "plugin": "0.7.0"}]
+        setup_failure = subprocess.CalledProcessError(128, ["git", "fetch", "origin"])
+
+        with mock.patch.dict(os.environ, {"HASS_PROBE_RESULT_DIR": str(result_dir)}), \
+                mock.patch("ha_refine.targets_before_month", return_value=self.targets()), \
+                mock.patch.object(ha_matrix, "test_release", side_effect=setup_failure), \
+                redirect_stdout(io.StringIO()):
+            with self.assertRaises(subprocess.CalledProcessError):
+                ha_matrix.probe_backwards(matrix)
+
+        self.assertFalse(result_dir.exists())
 
 
 if __name__ == "__main__":

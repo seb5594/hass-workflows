@@ -305,7 +305,23 @@ def probe_backwards(matrix_targets):
     boundary = None
 
     for target in targets_before_month(first["homeassistant"]):
-        results = test_release(target, domains, requirements)
+        try:
+            results = test_release(target, domains, requirements)
+        except subprocess.CalledProcessError as error:
+            # A dependency set that uv cannot resolve is a compatibility boundary too:
+            # there is no runnable integration environment for that Core release. Keep
+            # setup/tool failures visible instead of accidentally treating them as a floor.
+            command = error.cmd if isinstance(error.cmd, list) else []
+            if command[:3] != ["uv", "pip", "install"]:
+                raise
+            ha_minimum.record(result_dir, target, "failure")
+            tested.append(target)
+            boundary = target["homeassistant"]
+            print(f"Backward probe Home Assistant {boundary:<10} dependency resolution: FAILED",
+                  file=sys.stderr)
+            print("The integration requirements cannot be resolved with this Core release's pinned dependencies.",
+                  file=sys.stderr)
+            break
         if not results:
             raise RuntimeError(f"No test suites ran for {target['homeassistant']}")
         passed = all(results.values())
