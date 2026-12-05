@@ -158,6 +158,14 @@ def prepare(release, domains, requirements):
         source = prepare_fixture_source(folder, release["fixture_commit"], release["homeassistant"])
         plugin_requirement = f"{plugin_package} @ {source.resolve().as_uri()}"
     install = ["uv", "pip", "install", "--python", str(interpreter)]
+    # Apply historical constraints on every resolution pass. Component manifest
+    # requirements are installed after the Core/test-plugin pair and may otherwise
+    # upgrade compatibility pins that were correctly selected above.
+    pins = release.get("pins", [])
+    if pins:
+        constraints = folder / "constraints.txt"
+        constraints.write_text("\n".join(pins) + "\n", encoding="utf-8")
+        install += ["--constraint", str(constraints)]
     if release.get("live") or release.get("override_core"):
         if release.get("override_core"):
             print(f"Compatibility target overrides the test plugin's Core pin with {release['homeassistant']}.",

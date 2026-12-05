@@ -180,6 +180,31 @@ class Commands(InProject):
                                 for args in install))
             self.assertFalse(any("mypy-dev==1.10.0a3" in args for args in install))
 
+    def test_historical_pins_constrain_every_dependency_resolution_pass(self):
+        release = {
+            "homeassistant": "2024.7.4", "plugin": "0.13.148", "python": "3.12",
+            "pins": ["josepy<2"],
+        }
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"HASS_MATRIX_DIR": folder}):
+            interpreter = Path(folder) / "2024.7.4" / "bin" / "python"
+            (Path(folder) / "2024.7.4").mkdir(parents=True)
+
+            def fake_run(command, **_options):
+                if command[:3] == [str(interpreter), "-c", ha_matrix.COMPONENT_REQUIREMENTS]:
+                    return mock.Mock(stdout="acme>=2\n")
+                return mock.Mock(stdout="")
+
+            with mock.patch.object(ha_matrix, "run", side_effect=fake_run) as runner:
+                ha_matrix.prepare(release, ["acme"], [])
+
+            installs = [call.args[0] for call in runner.call_args_list
+                        if call.args[0][:3] == ["uv", "pip", "install"]]
+            self.assertEqual(len(installs), 2)
+            constraints = Path(folder) / "2024.7.4" / "constraints.txt"
+            self.assertEqual(constraints.read_text(), "josepy<2\n")
+            self.assertTrue(all("--constraint" in command for command in installs))
+            self.assertTrue(all(str(constraints) in command for command in installs))
+
 
 if __name__ == "__main__":
     unittest.main()
