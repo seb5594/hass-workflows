@@ -196,6 +196,7 @@ class Commands(InProject):
         release = {
             "homeassistant": "2024.7.4", "plugin": "0.13.148", "python": "3.12",
             "pins": ["josepy<2"],
+            "exact_pins": ["aiohttp==3.11.13"],
         }
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"HASS_MATRIX_DIR": folder}):
             interpreter = Path(folder) / "2024.7.4" / "bin" / "python"
@@ -214,10 +215,11 @@ class Commands(InProject):
             installs = [call.args[0] for call in runner.call_args_list
                         if call.args[0][:3] == ["uv", "pip", "install"]]
             self.assertEqual(len(installs), 2)
+            self.assertIn("aiohttp==3.11.13", installs[0])
             constraints = Path(folder) / "2024.7.4" / "constraints.txt"
             self.assertEqual(
                 constraints.read_text(),
-                "josepy<2\nhomeassistant==2024.7.4\npyopenssl==24.1.0\n",
+                "josepy<2\naiohttp==3.11.13\nhomeassistant==2024.7.4\npyopenssl==24.1.0\n",
             )
             self.assertTrue(all("--constraint" in command for command in installs))
             self.assertTrue(all(str(constraints) in command for command in installs))

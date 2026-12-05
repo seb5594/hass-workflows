@@ -161,7 +161,9 @@ def prepare(release, domains, requirements):
     # Apply historical constraints on every resolution pass. Component manifest
     # requirements are installed after the Core/test-plugin pair and may otherwise
     # upgrade compatibility pins that were correctly selected above.
-    pins = release.get("pins", [])
+    # Keep both the historical compatibility constraints and release-specific exact
+    # dependencies (some old Core wheels pin yanked packages such as aiohttp).
+    pins = [*release.get("pins", []), *release.get("exact_pins", [])]
     if pins:
         constraints = folder / "constraints.txt"
         constraints.write_text("\n".join(pins) + "\n", encoding="utf-8")
@@ -175,12 +177,12 @@ def prepare(release, domains, requirements):
         override.write_text(f"homeassistant=={release['homeassistant']}\n")
         install += ["--override", str(override)]
     # tzdata and setuptools are missing from the oldest environments but required by the plugin;
-    # "pins" holds dependencies that later releases broke for a release's own requirements.
+    # Historical pins hold dependencies that later releases broke for this target.
     legacy = [] if release.get("live") else ["setuptools<70"]
     # Replaced: resolving the old plugin directly requires a withdrawn mypy-dev pre-release.
     # run([*install, plugin_requirement,
     #      f"homeassistant=={release['homeassistant']}", "tzdata", *legacy,
-    #      *release.get("pins", [])], check=True)
+    #      *pins], check=True)
     old_fixture = plugin_package == "pytest-homeassistant-custom-component" and (
         (2024, 4) <= version_key(release["homeassistant"])[:2] < (2024, 6)
     )
@@ -193,15 +195,14 @@ def prepare(release, domains, requirements):
         if missing in dependencies:
             # The withdrawn package is a typing tool; pytest and Home Assistant do not import it.
             dependencies = [item for item in dependencies if Requirement(item).name != "mypy-dev"]
-            run([*install, *dependencies, "tzdata", *legacy, "josepy<2",
-                 *release.get("pins", [])], check=True)
+            run([*install, *dependencies, "tzdata", *legacy, "josepy<2", *pins], check=True)
             run([*install, "--no-deps", plugin_requirement], check=True)
         else:
             run([*install, plugin_requirement, f"homeassistant=={release['homeassistant']}",
-                 "tzdata", *legacy, *release.get("pins", [])], check=True)
+                 "tzdata", *legacy, *pins], check=True)
     else:
         run([*install, plugin_requirement, f"homeassistant=={release['homeassistant']}",
-             "tzdata", *legacy, *release.get("pins", [])], check=True)
+             "tzdata", *legacy, *pins], check=True)
     needed = run([str(interpreter), "-c", COMPONENT_REQUIREMENTS, *domains],
                  capture_output=True, check=True).stdout.split("\n")
     needed = [item for item in (*needed, *requirements) if item]
