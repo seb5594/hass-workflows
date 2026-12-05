@@ -261,7 +261,10 @@ def test_release(release, domains, requirements):
     results = {}
     for name, directory, real in (("regular", test_directory(), False), ("real", real_tests(), True)):
         if directory and directory.is_dir():
-            environment = {**os.environ, "PYTHONPATH": str(Path(__file__).parent)} if real else None
+            search_path = [str(Path.cwd()), str(Path(__file__).parent)]
+            if existing_path := os.environ.get("PYTHONPATH"):
+                search_path.append(existing_path)
+            environment = {**os.environ, "PYTHONPATH": os.pathsep.join(search_path)}
             outcome = run(pytest_command(interpreter, directory, real), capture_output=True, env=environment)
             results[name] = outcome.returncode == 0
             if not results[name]:

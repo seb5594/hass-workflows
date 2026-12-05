@@ -136,6 +136,15 @@ class Commands(InProject):
                 self.assertEqual(Path(run.call_args.args[0][-1]).as_posix(), Path(folder).as_posix())
                 run.reset_mock()
 
+    def test_test_suites_receive_the_checkout_root_on_pythonpath(self):
+        self.write(".github/tests/test_demo.py")
+        success = mock.Mock(returncode=0, stdout="")
+        with mock.patch.object(ha_matrix, "prepare", return_value="python"), \
+                mock.patch.object(ha_matrix, "run", return_value=success) as run:
+            ha_matrix.test_release({}, [], [])
+        environment = run.call_args.kwargs["env"]
+        self.assertIn(str(self.root), environment["PYTHONPATH"].split(os.pathsep))
+
     def test_the_regular_suite_keeps_the_home_assistant_plugin_out_and_honours_the_project_config(self):
         self.write(".github/dev/pyproject.toml")
         command = ha_matrix.pytest_command("python", Path(".github/tests"), real=False)
