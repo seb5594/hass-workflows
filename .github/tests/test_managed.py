@@ -99,6 +99,7 @@ class WorkflowTemplates(unittest.TestCase):
         self.assertIn("five-year: ${{ steps.settings.outputs.five_year }}", text)
         self.assertIn("needs.probe-backwards.outputs.expected || needs.releases.outputs.releases", text)
         self.assertIn("Probe older releases until the first failure", text)
+        self.assertIn("startsWith(matrix.homeassistant, '2022.')", text)
 
     def test_catalog_callers_name_their_own_event_and_kind(self):
         apps, integrations = (managed.render_workflow(managed.WORKFLOWS[kind], SHA)

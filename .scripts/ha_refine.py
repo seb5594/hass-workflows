@@ -81,7 +81,11 @@ def table_pins(version):
     """Dependency pins of the curated release at or below `version`; later ones broke older Cores."""
     table = sorted(json.loads(RELEASES.read_text()), key=lambda item: version_key(item["homeassistant"]))
     below = [item for item in table if version_key(item["homeassistant"]) <= version_key(version)]
-    return list((below[-1] if below else table[0]).get("pins", []))
+    checkpoint = below[-1] if below else table[0]
+    pins = list(checkpoint.get("pins", []))
+    if version_key(checkpoint["homeassistant"]) == version_key(version):
+        pins.extend(checkpoint.get("exact_pins", []))
+    return pins
 
 
 def build_target(version, core, plugin_releases=None, fetch=ha_discovery.fetch):
@@ -183,7 +187,7 @@ def _target_for_month(version, core, curated, fetch):
     if target is None:
         raise ValueError(f"No matching Home Assistant test fixture is published for {version}")
     target = {**target, "required": True, "note": "five-year monthly compatibility"}
-    if version_key(version) < version_key("2025.4.0"):
+    if version_key(version) < version_key("2025.3.0"):
         pins = list(target.get("pins", []))
         if "pyOpenSSL<25" not in pins:
             pins.append("pyOpenSSL<25")

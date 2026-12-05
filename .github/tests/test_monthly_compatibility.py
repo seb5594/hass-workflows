@@ -65,6 +65,18 @@ class MonthlyCompatibility(unittest.TestCase):
         self.assertTrue(all(item["required"] for item in result))
         self.assertIn("pyOpenSSL<25", result[0]["pins"])
 
+    def test_pyopenssl_25_boundary_does_not_receive_a_conflicting_legacy_pin(self):
+        for version in ("2025.2.5", "2025.3.4"):
+            with self.subTest(version=version), mock.patch.object(
+                ha_refine, "build_target", return_value={"homeassistant": version}
+            ):
+                target = ha_refine._target_for_month(version, {}, {}, lambda *_: {})
+            self.assertEqual("pyOpenSSL<25" in target.get("pins", []), version == "2025.2.5")
+
+    def test_prerelease_aiohasupervisor_pin_is_only_applied_to_its_exact_core_release(self):
+        self.assertIn("aiohasupervisor==0.2.2b5", ha_refine.table_pins("2025.1.4"))
+        self.assertNotIn("aiohasupervisor==0.2.2b5", ha_refine.table_pins("2025.3.4"))
+
     def test_rolling_matrix_skips_a_month_without_a_stable_release(self):
         core = core_payload(["2021.1.5", "2021.3.2"])
         with mock.patch.object(

@@ -65,8 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # This Core version pins lru-dict 1.1.7, which predates the stricter GCC default.
-      CFLAGS: ${{ matrix.homeassistant == '2022.4.7' && '-Wno-error=incompatible-pointer-types' || '' }}
+      # Core 2022 releases pin lru-dict 1.1.7, which predates the stricter GCC default.
+      CFLAGS: ${{ startsWith(matrix.homeassistant, '2022.') && '-Wno-error=incompatible-pointer-types' || '' }}
     strategy:
       fail-fast: false
       matrix:
