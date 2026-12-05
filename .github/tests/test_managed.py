@@ -87,7 +87,7 @@ class WorkflowTemplates(unittest.TestCase):
     def test_compat_caller_tests_every_release_of_the_matrix_in_its_own_job(self):
         text = managed.render_workflow(managed.COMPATIBILITY, SHA)
         self.assertEqual(text.count(f"ref: {SHA}"), 1)
-        self.assertEqual(text.count("ref: ${{ needs.releases.outputs.engine }}"), 2)
+        self.assertEqual(text.count("ref: ${{ needs.releases.outputs.engine }}"), 3)
         self.assertIn("refine: 'true'", text)
         self.assertIn("./.engine/.actions/ha-targets", text)
         self.assertIn("fromJSON(needs.releases.outputs.releases)", text)
@@ -95,6 +95,10 @@ class WorkflowTemplates(unittest.TestCase):
         self.assertIn('ha_matrix.py list --live --matrix', (config.ENGINE_ROOT / ".actions/ha-targets/action.yml").read_text())
         self.assertIn("include: ${{ fromJSON(needs.releases.outputs.releases) }}", text)
         self.assertIn("cron: '41 5 * * *'", text)
+        self.assertIn(".github/ha-compatibility.json", text)
+        self.assertIn("five-year: ${{ steps.settings.outputs.five_year }}", text)
+        self.assertIn("needs.probe-backwards.outputs.expected || needs.releases.outputs.releases", text)
+        self.assertIn("Probe older releases until the first failure", text)
 
     def test_catalog_callers_name_their_own_event_and_kind(self):
         apps, integrations = (managed.render_workflow(managed.WORKFLOWS[kind], SHA)
