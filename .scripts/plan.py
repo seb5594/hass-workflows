@@ -1,6 +1,7 @@
 """The job matrix of the engine's own validation: every repository it serves, from config.PROJECTS."""
 import json
 import os
+import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -37,12 +38,21 @@ def readable_private_projects(token):
                 if response.status == 200:
                     readable.add(project)
                 else:
-                    print(f"::notice::Private repository {project} returned HTTP {response.status}; skipping it.")
+                    print(
+                        f"Private repository {project} returned HTTP {response.status}; skipping it.",
+                        file=sys.stderr,
+                    )
         except HTTPError as error:
-            print(f"::notice::Private repository {project} is not readable with ORCHESTRATION_PAT "
-                  f"(HTTP {error.code}); skipping it.")
+            print(
+                f"Private repository {project} is not readable with ORCHESTRATION_PAT "
+                f"(HTTP {error.code}); skipping it.",
+                file=sys.stderr,
+            )
         except (URLError, TimeoutError) as error:
-            print(f"::notice::Could not verify access to private repository {project} ({error}); skipping it.")
+            print(
+                f"Could not verify access to private repository {project} ({error}); skipping it.",
+                file=sys.stderr,
+            )
     return readable
 
 
@@ -51,6 +61,9 @@ if __name__ == "__main__":
     private_projects = readable_private_projects(token) if token else set()
     skipped = sorted(config.PRIVATE_PROJECTS - private_projects)
     if skipped:
-        print("::notice::Private repositories unavailable to this workflow run are skipped: "
-              + ", ".join(skipped))
+        print(
+            "Private repositories unavailable to this workflow run are skipped: "
+            + ", ".join(skipped),
+            file=sys.stderr,
+        )
     print(json.dumps(matrix(private_projects=private_projects)))
