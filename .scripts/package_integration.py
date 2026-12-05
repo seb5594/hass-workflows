@@ -14,8 +14,8 @@ import metrics
 import projectmeta
 from common import generated_notes, is_prerelease, release_flags, release_title, run
 
-# X.Y.Z, or X.Y.Z.B for projects that keep a build number such as 2026.10.20.0.
-VERSION = re.compile(r"\d+\.\d+\.\d+(?:\.\d+)?(?:(?:a|b|rc)\d+)?")
+# X.Y.Z, or X.Y.Z.B for projects that keep a build number, with PEP 440 pre-releases.
+VERSION = re.compile(r"\d+\.\d+\.\d+(?:\.\d+)?(?:(?:a|b|rc)\d+|\.dev\d+)?")
 ARCHIVE_DATE = (2020, 1, 1, 0, 0, 0)
 
 
@@ -60,10 +60,13 @@ def marked_prerelease(hacs, version, repo):
 
     HACS installs (and counts the downloads of) a `zip_release` ZIP from stable releases only.
     Until a stable version exists, the newest beta is therefore published as a regular release;
-    afterwards betas are marked again, and HACS offers them behind its beta switch.
+    afterwards betas are marked again, and HACS offers them behind its beta switch. PEP 440
+    development releases are always marked as pre-releases, including the first dev build.
     """
     if not is_prerelease(version):
         return False
+    if re.search(r"\.dev\d+$", version):
+        return True
     return not (hacs.get("zip_release") and not stable_version_released(repo))
 
 

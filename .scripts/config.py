@@ -98,6 +98,7 @@ INTEGRATION_TAG_PREFIXES = {
     "seb5594/hass-car_tires_season-integration": "",
     "seb5594/hass-medication_monitoring-integration": "",
     "seb5594/hass-deepl_translator-integration": "",
+    "seb5594/hass-passkey_fido2_auth_integration": "",
     "seb5594/hass-ubpet_cat_litter_hub-integration": "",
 }
 

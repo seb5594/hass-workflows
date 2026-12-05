@@ -10,6 +10,7 @@ from unittest import mock
 
 import support  # noqa: F401
 
+import config
 import common
 import package_integration
 import release_app
@@ -44,6 +45,13 @@ class ReleaseTitles(unittest.TestCase):
         self.assertEqual(common.release_title("2026.10.20.0"), "2026.10.20.0")
         self.assertEqual(common.release_title("2026.10.20.0b2"), "Beta 2")
 
+    def test_a_dev_build_is_titled_and_marked_as_a_prerelease(self):
+        version = "2026.12.05.dev1"
+        self.assertTrue(package_integration.VERSION.fullmatch(version))
+        self.assertTrue(common.is_prerelease(version))
+        self.assertEqual(common.release_title(version), "Dev build 1")
+        self.assertIn("--prerelease", common.release_flags(version))
+
     def test_prereleases_are_titled_by_their_stage(self):
         for version, title in (("1.0.0b3", "Beta 3"), ("1.0.0a1", "Alpha 1"), ("2.1.0rc2", "RC 2"),
                                ("1.0.0-beta4", "Beta 4"), ("1.0.0-beta.4", "Beta 4"),
@@ -66,6 +74,17 @@ class IntegrationVersions(unittest.TestCase):
     def test_a_build_number_is_not_a_prerelease(self):
         self.assertFalse(common.is_prerelease("2026.10.20.3"))
         self.assertTrue(common.is_prerelease("2026.10.20.3b1"))
+        self.assertTrue(common.is_prerelease("2026.12.05.dev1"))
+
+    def test_passkey_integration_uses_unprefixed_release_tags(self):
+        repository = "seb5594/hass-passkey_fido2_auth_integration"
+        self.assertEqual(config.INTEGRATION_TAG_PREFIXES[repository], "")
+        self.assertEqual(
+            common.release_tag(
+                "2026.12.05.dev1", config.INTEGRATION_TAG_PREFIXES[repository]
+            ),
+            "2026.12.05.dev1",
+        )
 
 
 class ReleaseFlags(unittest.TestCase):
@@ -196,6 +215,9 @@ class PrereleaseMarker(unittest.TestCase):
         with mock.patch.object(package_integration, "stable_version_released", return_value=stable):
             return package_integration.marked_prerelease(hacs, version, "o/r")
 
+    def test_a_dev_build_with_zip_release_is_always_a_prerelease(self):
+        self.assertTrue(self.marked(self.ZIP, "2026.12.05.dev1", stable=False))
+
     def test_stable_versions_are_never_marked(self):
         self.assertFalse(self.marked(self.ZIP, "1.0.0", stable=True))
         self.assertFalse(self.marked({}, "1.0.0", stable=False))
@@ -256,11 +278,11 @@ class RegistryMigration(unittest.TestCase):
     def test_registry_override_keeps_slug_tags_and_owner_scope(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch('common.Path', side_effect=lambda name: Path(folder)/name):
             root=Path(folder);(root/'.github').mkdir()
-            self.assertEqual(common.image_repository('Example','tuya_breaker'),'ghcr.io/example/hass-tuya_breaker-app')
+            self.assertEqual(common.image_repository('Example','tuya_breaker',root=root),'ghcr.io/example/hass-tuya_breaker-app')
             (root/'.github/images.json').write_text(json.dumps({'tuya_breaker':'hass-tuya-breaker'}))
-            self.assertEqual(common.image_repository('Example','tuya_breaker'),'ghcr.io/example/hass-tuya-breaker-app')
+            self.assertEqual(common.image_repository('Example','tuya_breaker',root=root),'ghcr.io/example/hass-tuya-breaker-app')
             (root/'.github/images.json').write_text(json.dumps({'tuya_breaker':'hass-tuya-breaker-app'}))
-            self.assertEqual(common.image_repository('Example','tuya_breaker'),'ghcr.io/example/hass-tuya-breaker-app')
+            self.assertEqual(common.image_repository('Example','tuya_breaker',root=root),'ghcr.io/example/hass-tuya-breaker-app')
             self.assertEqual(common.image_tag('tuya_breaker','1.0.0'),'hass-tuya_breaker-v1.0.0')
             (root/'.github/images.json').write_text(json.dumps({'tuya_breaker':'other-owner/package'}))
-            with self.assertRaises(ValueError):common.image_repository('Example','tuya_breaker')
+            with self.assertRaises(ValueError):common.image_repository('Example','tuya_breaker',root=root)

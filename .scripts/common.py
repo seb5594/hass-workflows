@@ -50,7 +50,7 @@ def image_repository(owner, slug, root=Path('.')):
 
 
 # App versions carry a dash suffix (1.0.0-beta4), integrations a PEP 440 one (1.0.0b1).
-PRERELEASE = re.compile(r"-|(?:a|b|rc)\d+$")
+PRERELEASE = re.compile(r"-|(?:a|b|rc|\.dev)\d+$")
 
 
 def is_prerelease(version):
@@ -59,8 +59,8 @@ def is_prerelease(version):
     return bool(PRERELEASE.search(version))
 
 
-STAGE_NAMES = {"a": "Alpha", "b": "Beta", "rc": "RC"}
-PEP440_STAGE = re.compile(r"\d+\.\d+\.\d+(?:\.\d+)?(a|b|rc)(\d+)")
+STAGE_NAMES = {"a": "Alpha", "b": "Beta", "rc": "RC", ".dev": "Dev build"}
+PEP440_STAGE = re.compile(r"\d+\.\d+\.\d+(?:\.\d+)?(a|b|rc|\.dev)(\d+)")
 DASHED_STAGE = re.compile(r"\d+\.\d+(?:\.\d+)?-([A-Za-z]+)[.-]?(\d+)?")
 
 
@@ -71,7 +71,8 @@ def release_title(version):
     release itself is known by its stage.
     """
     if found := PEP440_STAGE.fullmatch(version):
-        return f"{STAGE_NAMES[found[1]]} {found[2]}"
+        stage_name = STAGE_NAMES[found[1]]
+        return f"{stage_name} {found[2]}"
     if found := DASHED_STAGE.fullmatch(version):
         name = "RC" if found[1].lower() == "rc" else found[1].capitalize()
         return f"{name} {found[2]}" if found[2] else name
