@@ -206,6 +206,18 @@ def prepare(release, domains, requirements):
                  capture_output=True, check=True).stdout.split("\n")
     needed = [item for item in (*needed, *requirements) if item]
     if needed:
+        # uv resolves newly requested integration requirements without treating
+        # already-installed distributions as constraints. Freeze the tested Core
+        # and plugin environment so a transitive package (for example WebAuthn's
+        # cryptography dependency) cannot silently replace Core's exact pins.
+        frozen = run(["uv", "pip", "freeze", "--python", str(interpreter)],
+                     capture_output=True, check=True).stdout.splitlines()
+        frozen = [line.strip() for line in frozen if line.strip() and " @ " not in line
+                  and not line.lstrip().startswith(("-e ", "-r "))]
+        constraints = folder / "constraints.txt"
+        constraints.write_text("\n".join((*pins, *frozen)) + "\n", encoding="utf-8")
+        if "--constraint" not in install:
+            install += ["--constraint", str(constraints)]
         run([*install, *needed], check=True)
     run([str(interpreter), "-c", "import importlib.metadata,sys; "
          "assert importlib.metadata.version('homeassistant') == sys.argv[1]",

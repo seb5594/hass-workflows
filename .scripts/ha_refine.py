@@ -83,6 +83,9 @@ def table_pins(version):
     below = [item for item in table if version_key(item["homeassistant"]) <= version_key(version)]
     checkpoint = below[-1] if below else table[0]
     pins = list(checkpoint.get("pins", []))
+    for pin, expires in checkpoint.get("pin_expires", {}).items():
+        if version_key(version) >= version_key(expires):
+            pins = [existing for existing in pins if existing != pin]
     if version_key(checkpoint["homeassistant"]) == version_key(version):
         pins.extend(checkpoint.get("exact_pins", []))
     return pins

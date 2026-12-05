@@ -118,7 +118,10 @@ class Listing(InProject):
         with mock.patch.object(ha_matrix, "supported_minimum", wraps=ha_matrix.supported_minimum) as chosen:
             listed = self.listed()
         self.assertEqual(listed[0], ha_matrix.supported_minimum("2026.3.0"))
-        self.assertEqual(listed[-4:], ["2025.1.4", "2025.12.4", "2026.2.3", "2026.9.4"])
+        self.assertEqual(
+            listed[-5:],
+            ["2025.1.4", "2025.3.4", "2025.12.4", "2026.2.3", "2026.9.4"],
+        )
         chosen.assert_called_once_with("2026.3.0")
         self.assertEqual(self.listed("--minimum", "2026.9.0"), ["2026.9.4"])
 
@@ -201,6 +204,8 @@ class Commands(InProject):
             def fake_run(command, **_options):
                 if command[:3] == [str(interpreter), "-c", ha_matrix.COMPONENT_REQUIREMENTS]:
                     return mock.Mock(stdout="acme>=2\n")
+                if command[:3] == ["uv", "pip", "freeze"]:
+                    return mock.Mock(stdout="homeassistant==2024.7.4\npyopenssl==24.1.0\n")
                 return mock.Mock(stdout="")
 
             with mock.patch.object(ha_matrix, "run", side_effect=fake_run) as runner:
@@ -210,9 +215,14 @@ class Commands(InProject):
                         if call.args[0][:3] == ["uv", "pip", "install"]]
             self.assertEqual(len(installs), 2)
             constraints = Path(folder) / "2024.7.4" / "constraints.txt"
-            self.assertEqual(constraints.read_text(), "josepy<2\n")
+            self.assertEqual(
+                constraints.read_text(),
+                "josepy<2\nhomeassistant==2024.7.4\npyopenssl==24.1.0\n",
+            )
             self.assertTrue(all("--constraint" in command for command in installs))
             self.assertTrue(all(str(constraints) in command for command in installs))
+            self.assertIn("homeassistant==2024.7.4", constraints.read_text())
+            self.assertIn("pyopenssl==24.1.0", constraints.read_text())
 
 
 if __name__ == "__main__":

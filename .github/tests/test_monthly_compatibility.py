@@ -77,6 +77,16 @@ class MonthlyCompatibility(unittest.TestCase):
         self.assertIn("aiohasupervisor==0.2.2b5", ha_refine.table_pins("2025.1.4"))
         self.assertNotIn("aiohasupervisor==0.2.2b5", ha_refine.table_pins("2025.3.4"))
 
+    def test_josepy_pin_expires_when_home_assistant_requires_version_two(self):
+        self.assertIn("josepy<2", ha_refine.table_pins("2025.6.3"))
+        for version in ("2025.7.4", "2025.8.3"):
+            with self.subTest(version=version):
+                self.assertNotIn("josepy<2", ha_refine.table_pins(version))
+
+    def test_yanked_aiohttp_is_an_exact_pin_only_for_the_core_release_that_requires_it(self):
+        self.assertIn("aiohttp==3.11.13", ha_refine.table_pins("2025.3.4"))
+        self.assertNotIn("aiohttp==3.11.13", ha_refine.table_pins("2025.4.4"))
+
     def test_rolling_matrix_skips_a_month_without_a_stable_release(self):
         core = core_payload(["2021.1.5", "2021.3.2"])
         with mock.patch.object(
