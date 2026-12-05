@@ -82,8 +82,9 @@ class AppBundleTests(unittest.TestCase):
                     mock.patch.object(project, "run") as run:
                 project.main("validate")
                 shellcheck = next(call.args for call in run.call_args_list if call.args[0] == "shellcheck")
-                self.assertIn("tests/runtime.sh", shellcheck)
-                self.assertIn("tests/helper.sh", shellcheck)
+                normalized = {str(value).replace("\\", "/") for value in shellcheck}
+                self.assertIn("tests/runtime.sh", normalized)
+                self.assertIn("tests/helper.sh", normalized)
             (root / "main-app/Dockerfile").write_text("FROM alpine:3.24\n")
             with mock.patch.object(build_app, "run"), mock.patch.object(build_app, "image_size", return_value=1), \
                     mock.patch.object(build_app.metrics, "record"), \

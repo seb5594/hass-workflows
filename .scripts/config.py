@@ -61,13 +61,24 @@ PROJECTS = {
              "Home-Assistant-Extended-Secrets-App", "Home-Assistant-Docker-Socket-Proxy-App",
              "Home-Assistant-App-Template"],
     "integrations": ["hass-ninebot_e_scooters-integration", "hass-pulseaudio_loopback_extended-integration",
-                     "hass-vacuum_mapguard-integration", "hass-medication_tracker-integration",
+                     "hass-vacuum_mapguard-integration", "hass-medication_monitoring-integration",
                      "Home-Assistant-Integration-Template", "hass-deepl_translator-integration",
                      "hass-custom_integrations_translator-integration",
                      "hass-ubpet_cat_litter_hub-integration", "hass-extended_secrets-integration",
                      "hass-perdis_roster-integration", "hass-pwa_app_studio-integration",
                      "hass-config_entry_panel-integration"],
-    "dashboards": ["Home-Assistant-Config-Entry-Lovelace-Card"],
+    # Keep this list to repositories that still exist. The former Config-Entry card repository
+    # was removed; dashboard naming and validation stay covered by test_dashboards.py.
+    "dashboards": [],
+}
+
+# Private repositories are included in engine validation only when the caller provides a token
+# with access to them. The default GITHUB_TOKEN cannot check out a user's other private repos.
+PRIVATE_PROJECTS = {
+    "Home-Assistant-Extended-Secrets-App",
+    "Home-Assistant-App-Template",
+    "Home-Assistant-Integration-Template",
+    "hass-extended_secrets-integration",
 }
 
 # Integrations that are never offered to the official HACS default catalog, with the reason.

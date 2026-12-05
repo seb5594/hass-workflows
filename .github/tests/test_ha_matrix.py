@@ -133,7 +133,7 @@ class Commands(InProject):
             for folder in ("tests", ".github/tests"):
                 self.write(f"{folder}/test_demo.py")
                 self.assertEqual(ha_matrix.test_release({}, [], []), {"regular": True})
-                self.assertEqual(run.call_args.args[0][-1], folder)
+                self.assertEqual(Path(run.call_args.args[0][-1]).as_posix(), Path(folder).as_posix())
                 run.reset_mock()
 
     def test_the_regular_suite_keeps_the_home_assistant_plugin_out_and_honours_the_project_config(self):

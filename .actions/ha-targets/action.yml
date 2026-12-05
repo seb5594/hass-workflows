@@ -7,6 +7,10 @@ outputs:
   releases:
     description: Frozen Home Assistant targets
     value: ${{ steps.releases.outputs.releases }}
+inputs:
+  five-year:
+    description: Include a required test target for every stable Core release month in the rolling five-year window
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -19,8 +23,12 @@ runs:
       run: python .engine/.scripts/managed.py check catalog-integrations
     - id: releases
       shell: bash
+      env:
+        FIVE_YEAR: ${{ inputs.five-year }}
       run: |
         echo "engine=$(git -C .engine rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-        targets=$(python .engine/.scripts/ha_matrix.py list --live --matrix)
+        monthly=""
+        if [[ "$FIVE_YEAR" == "true" ]]; then monthly="--five-year"; fi
+        targets=$(python .engine/.scripts/ha_matrix.py list --live --matrix $monthly)
         echo "releases=$targets" >> "$GITHUB_OUTPUT"
         printf '### Home Assistant targets\n\n```json\n%s\n```\n' "$targets" >> "$GITHUB_STEP_SUMMARY"

@@ -158,9 +158,9 @@ def prepare(release, domains, requirements):
         source = prepare_fixture_source(folder, release["fixture_commit"], release["homeassistant"])
         plugin_requirement = f"{plugin_package} @ {source.resolve().as_uri()}"
     install = ["uv", "pip", "install", "--python", str(interpreter)]
-    if release.get("live"):
+    if release.get("live") or release.get("override_core"):
         if release.get("override_core"):
-            print(f"Forward test: overriding the test plugin's Core pin with {release['homeassistant']}.",
+            print(f"Compatibility target overrides the test plugin's Core pin with {release['homeassistant']}.",
                   file=sys.stderr)
         # Keep the selected Core installed during both dependency installations.
         override = folder / "core-override.txt"
@@ -266,16 +266,68 @@ def test_release(release, domains, requirements):
     return results
 
 
+def probe_backwards(matrix_targets):
+    """Test older stable releases one month at a time until the first failure."""
+    import ha_minimum
+    from ha_refine import targets_before_month
+
+    stable = [item for item in matrix_targets if not item.get("preview")]
+    if not stable:
+        raise ValueError("The five-year matrix has no stable Home Assistant target")
+    first = min(stable, key=lambda item: version_key(item["homeassistant"]))
+    domains, requirements = manifest_dependencies(), manifest_requirements()
+    result_dir = Path(os.environ.get("HASS_PROBE_RESULT_DIR", Path(tempfile.gettempdir()) / "ha-probe-results"))
+    tested = list(matrix_targets)
+    boundary = None
+
+    for target in targets_before_month(first["homeassistant"]):
+        results = test_release(target, domains, requirements)
+        if not results:
+            raise RuntimeError(f"No test suites ran for {target['homeassistant']}")
+        passed = all(results.values())
+        ha_minimum.record(result_dir, target, "success" if passed else "failure")
+        tested.append(target)
+        summary = "  ".join(f"{name}: {'ok' if ok else 'FAILED'}" for name, ok in results.items())
+        print(f"Backward probe Home Assistant {target['homeassistant']:<10} {summary}")
+        if not passed:
+            boundary = target["homeassistant"]
+            break
+
+    expected = json.dumps(tested, separators=(",", ":"))
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as stream:
+            print(f"expected={expected}", file=stream)
+    if summary_file := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary_file, "a", encoding="utf-8") as stream:
+            if boundary:
+                print(f"### First backward compatibility failure: Home Assistant {boundary}", file=stream)
+                print("The minimum version will be set to the oldest tested release above this boundary.", file=stream)
+            else:
+                print("### Backward compatibility probe completed without a failing release", file=stream)
+    return 0
+
+
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("list", "run"))
+    parser.add_argument("command", choices=("list", "run", "probe-backwards"))
     parser.add_argument("selection", nargs="*", help="releases to run (default: all)")
     parser.add_argument("--minimum", default=None, help="lowest Home Assistant version (default: hacs.json)")
     parser.add_argument("--live", action="store_true", help="discover current stable and upcoming releases from PyPI")
     parser.add_argument("--stable-only", action="store_true", help="use the discovered stable release for publishing")
     parser.add_argument("--matrix", action="store_true", help="emit complete target objects for matrix.include")
+    parser.add_argument("--five-year", action="store_true", help="test every stable Core release month in the rolling five-year window")
+    parser.add_argument("--matrix-json", help="five-year matrix target list used by probe-backwards")
     parser.add_argument("--target-json", help="run the exact target frozen by the discovery job")
     options = parser.parse_intermixed_args(arguments)
+    if options.command == "probe-backwards":
+        if not options.matrix_json or options.live or options.selection or options.target_json:
+            parser.error("probe-backwards requires --matrix-json without other targets")
+        return probe_backwards(json.loads(options.matrix_json))
+    if options.five_year and (
+        options.command != "list" or not options.live or options.minimum or options.stable_only
+        or options.selection or options.target_json
+    ):
+        parser.error("--five-year requires list --live without a minimum or explicit target")
     minimum = options.minimum or supported_minimum(minimum_from_hacs())
     if options.stable_only and (not options.live or options.selection or options.target_json):
         parser.error("--stable-only requires --live without an explicit target")
@@ -285,25 +337,35 @@ def main(arguments):
         from ha_discovery import discover
         declared = minimum_from_hacs()
         targets = {}
-        if not options.stable_only:
-            from ha_refine import history_anchors, window_anchor
-            if not options.minimum:
-                anchor = window_anchor()
-                floor = anchor["homeassistant"]
-                minimum = min((declared or floor, floor), key=version_key)
-                targets[floor] = anchor
-            targets.update((item["homeassistant"], item) for item in releases(minimum))
-        for item in discover():
-            if not minimum or version_key(item["homeassistant"]) >= version_key(minimum):
-                targets[item["homeassistant"]] = item
-        if not options.stable_only and declared and not options.minimum and declared not in targets:
-            from ha_refine import exact_target
-            exact = exact_target(declared)  # the declared minimum itself is always tested exactly
-            if exact:
-                targets[declared] = exact
-        if not options.stable_only:
-            for item in history_anchors(targets.values(), minimum):
-                targets[item["homeassistant"]] = item
+        if options.five_year:
+            from ha_refine import rolling_monthly_targets
+            targets.update((item["homeassistant"], item) for item in rolling_monthly_targets())
+            for item in discover():
+                previous = targets.get(item["homeassistant"], {})
+                targets[item["homeassistant"]] = {
+                    **item,
+                    **({"required": True} if previous.get("required") else {}),
+                }
+        else:
+            if not options.stable_only:
+                from ha_refine import history_anchors, window_anchor
+                if not options.minimum:
+                    anchor = window_anchor()
+                    floor = anchor["homeassistant"]
+                    minimum = min((declared or floor, floor), key=version_key)
+                    targets[floor] = anchor
+                targets.update((item["homeassistant"], item) for item in releases(minimum))
+            for item in discover():
+                if not minimum or version_key(item["homeassistant"]) >= version_key(minimum):
+                    targets[item["homeassistant"]] = item
+            if not options.stable_only and declared and not options.minimum and declared not in targets:
+                from ha_refine import exact_target
+                exact = exact_target(declared)  # the declared minimum itself is always tested exactly
+                if exact:
+                    targets[declared] = exact
+            if not options.stable_only:
+                for item in history_anchors(targets.values(), minimum):
+                    targets[item["homeassistant"]] = item
         available = sorted(targets.values(), key=lambda item: version_key(item["homeassistant"]))
     if options.stable_only:
         available = [item for item in available if item.get("live") and not item["preview"]]

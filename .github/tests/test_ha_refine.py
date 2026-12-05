@@ -64,8 +64,10 @@ class Candidates(unittest.TestCase):
         target = ha_refine.build_target("2022.6.0", CORE, PLUGINS, fetch)
         self.assertEqual((target["plugin"], target["python"]), ("0.10.0", "3.9"))
 
-    def test_a_series_without_matching_plugin_is_skipped(self):
-        self.assertIsNone(ha_refine.build_target("2022.7.0", CORE, PLUGINS, fetch))
+    def test_a_series_without_an_exact_plugin_uses_the_previous_fixture(self):
+        target = ha_refine.build_target("2022.7.0", CORE, PLUGINS, fetch)
+        self.assertEqual(target["homeassistant"], "2022.7.0")
+        self.assertTrue(target["override_core"])
 
 
     def test_a_later_patch_with_matching_fixtures_reports_the_exact_pass(self):
@@ -75,12 +77,12 @@ class Candidates(unittest.TestCase):
         self.assertEqual(result, "2022.5.5")
 
     def test_rolling_anchor_uses_upload_date_and_falls_back_to_testable_patch(self):
-        self.assertEqual(ha_refine.window_anchor(date(2027, 5, 30), fetch)["homeassistant"], "2022.5.0")
+        self.assertEqual(ha_refine.window_anchor(date(2027, 5, 30), fetch)["homeassistant"], "2022.5.5")
 
     def test_fill_only_uncovered_half_years_and_ignore_previews_as_anchors(self):
         checkpoints = [{"homeassistant": "2022.5.0"}, {"homeassistant": "2022.9.0b1", "preview": True}]
         targets = ha_refine.history_anchors(checkpoints, "2022.4.7", fetch)
-        self.assertEqual([t["homeassistant"] for t in targets], ["2022.8.0"])
+        self.assertEqual([t["homeassistant"] for t in targets], ["2022.8.7"])
 
 
 class Exact(unittest.TestCase):
@@ -89,9 +91,10 @@ class Exact(unittest.TestCase):
         self.assertEqual((target["homeassistant"], target["plugin"], target["note"]),
                          ("2022.6.0", "0.10.0", "declared minimum"))
 
-    def test_an_unknown_or_unmatched_declaration_gets_none(self):
+    def test_unknown_declaration_gets_none_and_an_unmatched_one_uses_a_fixture(self):
         self.assertIsNone(ha_refine.exact_target("2099.1.0", fetch))
-        self.assertIsNone(ha_refine.exact_target("2022.7.0", fetch))
+        target = ha_refine.exact_target("2022.7.0", fetch)
+        self.assertTrue(target["override_core"])
 
 
 class KeepDeclared(unittest.TestCase):

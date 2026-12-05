@@ -278,10 +278,10 @@ class ProjectListing(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
 
     def test_validation_matrix_covers_every_listed_repository(self):
-        include = plan.matrix()["include"]
+        include = plan.matrix(include_private=True)["include"]
         self.assertEqual([entry["project"] for entry in include],
                          [name for names in config.PROJECTS.values() for name in names])
-        self.assertEqual({entry["kind"] for entry in include}, {"app", "integration", "dashboard"})
+        self.assertEqual({entry["kind"] for entry in include}, {"app", "integration"})
 
     def test_hacs_file_is_optional_for_discovery(self):
         with tempfile.TemporaryDirectory() as tmp:

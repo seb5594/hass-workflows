@@ -97,8 +97,8 @@ class Naming(unittest.TestCase):
         self.assertIsNone(self.matches("hass-ninebot_e_scooters-integration"))
         self.assertIsNone(self.matches("Home-Assistant-Card"))
 
-    def test_the_project_is_registered_for_engine_validation(self):
-        self.assertIn("Home-Assistant-Config-Entry-Lovelace-Card", config.PROJECTS["dashboards"])
+    def test_removed_repository_is_not_registered_for_engine_validation(self):
+        self.assertNotIn("Home-Assistant-Config-Entry-Lovelace-Card", config.PROJECTS["dashboards"])
 
 
 class Checks(unittest.TestCase):

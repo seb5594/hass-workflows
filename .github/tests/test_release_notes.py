@@ -58,7 +58,11 @@ class History(unittest.TestCase):
         self.git("tag", "v1.0.0")
 
     def git(self, *args):
-        return subprocess.check_output(["git", *args], text=True).strip()
+        # Codex and other managed Windows shells can inject incomplete GIT_CONFIG_* overrides.
+        # They are irrelevant to these local temporary repositories and make `git init` fail.
+        environment = {key: value for key, value in os.environ.items()
+                       if not key.startswith("GIT_CONFIG_")}
+        return subprocess.check_output(["git", *args], text=True, env=environment).strip()
 
     def commit(self, title, body=None):
         self.git("commit", "-q", "--allow-empty", "-m", title, *(["-m", body] if body else []))

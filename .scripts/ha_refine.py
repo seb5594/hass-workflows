@@ -1,6 +1,8 @@
 """Find the earliest tested stable Core patch between a known failure and a known pass."""
+import os
 import json
 import re
+import sys
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
@@ -8,11 +10,12 @@ from packaging.requirements import Requirement
 from packaging.version import Version
 
 import ha_discovery
-from ha_matrix import RELEASES, SUPPORT_YEARS, version_key
+from ha_matrix import RELEASES, SUPPORT_YEARS, support_line, version_key
 
 PLUGIN = "pytest-homeassistant-custom-component"
 # The matching plugin release follows its Core release within weeks.
 PLUGIN_WINDOW = timedelta(days=75)
+PLUGIN_FALLBACK_WINDOW = timedelta(days=180)
 
 
 def gap_candidates(failed, passed, published):
@@ -49,6 +52,27 @@ def matching_plugin(version, core, plugin_releases, fetch=ha_discovery.fetch):
     return None
 
 
+def previous_plugin_fixture(version, core, plugin_releases, fetch=ha_discovery.fetch):
+    """Use a recent earlier fixture when PyPI never published one for an exact Core patch."""
+    released = upload_time(core["releases"][version])
+    candidates = []
+    for text, files in plugin_releases["releases"].items():
+        available = [item for item in files if not item.get("yanked")]
+        if available:
+            uploaded = upload_time(available)
+            age = released - uploaded
+            if timedelta(0) <= age <= PLUGIN_FALLBACK_WINDOW:
+                candidates.append((uploaded, Version(text), text))
+
+    for _, _, text in sorted(candidates, reverse=True):
+        info = fetch(PLUGIN, text)["info"]
+        pins = [Requirement(item) for item in info.get("requires_dist") or []
+                if Requirement(item).name == "homeassistant"]
+        if pins:
+            return info
+    return None
+
+
 # Pins every release before the given one needs: its aiodns breaks with the current pycares.
 OLDER_THAN_PINS = (("2026.1.0", ["pycares<5"]),)
 
@@ -66,13 +90,21 @@ def build_target(version, core, plugin_releases=None, fetch=ha_discovery.fetch):
     if parsed >= ha_discovery.FIRST_OFFICIAL_STABLE:
         official = fetch("pytest-homeassistant")["releases"].get(version, [])
         return ha_discovery.official_target(parsed, any(not f.get("yanked") for f in official), fetch)
-    plugin = matching_plugin(version, core, plugin_releases if plugin_releases is not None else fetch(PLUGIN), fetch)
+    plugin_releases = plugin_releases if plugin_releases is not None else fetch(PLUGIN)
+    plugin = matching_plugin(version, core, plugin_releases, fetch)
+    override_core = False
+    if plugin is None:
+        plugin = previous_plugin_fixture(version, core, plugin_releases, fetch)
+        override_core = plugin is not None
     if plugin is None:
         return None
     info = fetch("homeassistant", version)["info"]
     target = {"homeassistant": version, "plugin": plugin["version"], "preview": False,
               "python": ha_discovery.python_minor(info["requires_python"], plugin["requires_python"]),
               "note": "boundary search"}
+    if override_core:
+        target["override_core"] = True
+        target["note"] = "historical Core; latest earlier published test fixture"
     pins = table_pins(version) + [pin for before, extra in OLDER_THAN_PINS
                                   if version_key(version) < version_key(before) for pin in extra]
     if pins:
@@ -123,6 +155,94 @@ def history_anchors(targets, minimum, fetch=ha_discovery.fetch):
             extra.append({**target, "note": "historical checkpoint"})
             covered.add(period)
     return extra
+
+
+def stable_by_month(core):
+    """Return the latest published stable Core release for each calendar month."""
+    latest = {}
+    for version in stable_versions(core):
+        series = version_key(version)[:2]
+        if series not in latest or version_key(version) > version_key(latest[series]):
+            latest[series] = version
+    return latest
+
+
+def _previous_month(series):
+    year, month = series
+    return (year - 1, 12) if month == 1 else (year, month - 1)
+
+
+def _next_month(series):
+    year, month = series
+    return (year + 1, 1) if month == 12 else (year, month + 1)
+
+
+def _target_for_month(version, core, curated, fetch):
+    """Resolve one month's exact HA test environment and historical dependency pins."""
+    target = curated.get(version) or build_target(version, core, fetch=fetch)
+    if target is None:
+        raise ValueError(f"No matching Home Assistant test fixture is published for {version}")
+    target = {**target, "required": True, "note": "five-year monthly compatibility"}
+    if version_key(version) < version_key("2025.4.0"):
+        pins = list(target.get("pins", []))
+        if "pyOpenSSL<25" not in pins:
+            pins.append("pyOpenSSL<25")
+        target["pins"] = pins
+    return target
+
+
+def _report_missing_month(month, context):
+    """Explain a month with no published stable Core build in the workflow log and summary."""
+    label = f"{month[0]}.{month[1]:02d}"
+    message = f"No stable Home Assistant release was published for {label}; skipping that month."
+    print(f"::notice::{message}", file=sys.stderr)
+    if summary_file := os.environ.get("GITHUB_STEP_SUMMARY"):
+        heading = "### Home Assistant release gaps"
+        with open(summary_file, "a", encoding="utf-8") as stream:
+            if not os.path.exists(summary_file) or os.path.getsize(summary_file) == 0:
+                print(heading, file=stream)
+            print(f"- {label}: no stable release ({context})", file=stream)
+
+
+def rolling_monthly_targets(today=None, fetch=ha_discovery.fetch):
+    """Build required targets for every released month in the rolling five-year window."""
+    today = today or datetime.now(timezone.utc).date()
+    core = fetch("homeassistant")
+    latest = stable_by_month(core)
+    if not latest:
+        raise ValueError("PyPI has no published stable Home Assistant releases")
+
+    first_month = support_line(today)
+    last_month = max(latest)
+    curated = {item["homeassistant"]: item for item in json.loads(RELEASES.read_text())}
+    result = []
+    month = first_month
+    while month <= last_month:
+        if month not in latest:
+            _report_missing_month(month, "five-year matrix")
+        else:
+            result.append(_target_for_month(latest[month], core, curated, fetch))
+        month = _next_month(month)
+    return result
+
+
+def targets_before_month(first_version, fetch=ha_discovery.fetch):
+    """Yield monthly Core targets, newest first, before an already-tested floor month."""
+    core = fetch("homeassistant")
+    latest = stable_by_month(core)
+    curated = {item["homeassistant"]: item for item in json.loads(RELEASES.read_text())}
+    month = _previous_month(version_key(first_version)[:2])
+    while month >= min(latest):
+        if month not in latest:
+            _report_missing_month(month, "backward compatibility probe")
+            month = _previous_month(month)
+            continue
+        version = latest[month]
+        target = _target_for_month(version, core, curated, fetch)
+        target["note"] = "backward monthly compatibility probe"
+        target["required"] = False
+        yield target
+        month = _previous_month(month)
 
 
 def bisect(candidates, passes):

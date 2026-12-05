@@ -55,6 +55,7 @@ class Gate(unittest.TestCase):
         (root / "hacs.json").write_text('{"homeassistant": "2022.8.0"}')
         old, new = {"homeassistant": "2022.4.7"}, {"homeassistant": "2022.8.7"}
         self.assertEqual(ha_minimum.gate(old, "failure", root), 0)
+        self.assertEqual(ha_minimum.gate({**old, "required": True}, "failure", root), 1)
         self.assertEqual(ha_minimum.gate(new, "failure", root), 1)
         self.assertEqual(ha_minimum.gate(new, "success", root), 0)
 

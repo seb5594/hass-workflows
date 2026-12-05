@@ -142,6 +142,9 @@ def gate(target, outcome, root=Path(".")):
     """Exit code of one target: a failure below the declared minimum is a known boundary, not an error."""
     if outcome == "success":
         return 0
+    if outcome == "failure" and target.get("required"):
+        print(f"::error::Required Home Assistant {target['homeassistant']} compatibility target failed.")
+        return 1
     declared = minimum_from_hacs(root)
     if outcome == "failure" and declared and version_key(target["homeassistant"]) < version_key(declared):
         print(f"::notice::Home Assistant {target['homeassistant']} fails, which hacs.json already "
